@@ -3,7 +3,7 @@ import { Lang } from '../types';
 export const translations = {
   en: {
     brandTagline: 'Where Creativity Meets the Lens',
-    locationBadge: 'Gampaha · Island-Wide Service, Sri Lanka',
+    locationBadge: 'Island-Wide Service, Sri Lanka',
     nav: {
       services: 'Services',
       portfolio: 'Our Work',
@@ -217,7 +217,7 @@ export const translations = {
   },
   si: {
     brandTagline: 'Where Creativity Meets the Lens',
-    locationBadge: 'ගම්පහ · දිවයින පුරා සේවාව, ශ්‍රී ලංකාව',
+    locationBadge: 'ශ්‍රී ලංකාව පුරා සේවාව, ශ්‍රී ලංකාව',
     nav: {
       services: 'සේවා',
       portfolio: 'අපේ නිර්මාණ',
