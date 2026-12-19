@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
 import { StudioProvider } from './lib/store';
+import { AnnouncementBar } from './components/AnnouncementBar';
 import { Header } from './components/Header';
 import { Footer } from './components/Footer';
 import { SeasonalEffects } from './components/SeasonalEffects';
@@ -45,6 +46,7 @@ export function App() {
         <ScrollToTop />
         <SeasonalEffects />
         <div className="min-h-screen flex flex-col bg-navy-900 text-ivory">
+          <AnnouncementBar />
           <Header />
           <div className="flex-1">
             <Routes>
