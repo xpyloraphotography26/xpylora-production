@@ -1,6 +1,6 @@
 User-agent: *
 Allow: /
-Disallow: /admin
+Disallow: /xpy-studio-portal
 Disallow: /albums
 Disallow: /api/
 
