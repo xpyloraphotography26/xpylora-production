@@ -14,6 +14,11 @@ export type PortfolioCategory =
   | 'live'
   | 'bts';
 
+export interface SeasonalEffectSettings {
+  mode: 'auto' | 'on' | 'off';
+  preview_month: number | null; // 1–12 when Admin wants to preview/lock a specific month
+}
+
 export interface PortfolioItem {
   id: string;
   title_en: string;
@@ -105,6 +110,7 @@ export interface BookingItem {
   phone: string;
   email?: string;
   event_type: string;
+  package_tier?: string;
   event_date: string;
   start_time: string;
   duration: string;
@@ -161,6 +167,7 @@ export interface ClientAlbum {
   estimated_mb: number;
   status: 'active' | 'expired' | 'revoked';
   pin_hint_only?: string; // NEVER stores plaintext PIN in production backend
+  selected_filenames?: string[]; // Deduplicated list of selected print photo filenames
 }
 
 export interface TeamAccessEntry {
