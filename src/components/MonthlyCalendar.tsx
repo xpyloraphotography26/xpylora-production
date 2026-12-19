@@ -54,7 +54,10 @@ export const MonthlyCalendar: React.FC<MonthlyCalendarProps> = ({
   const firstWeekday = new Date(viewYear, viewMonth, 1).getDay();
   const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
 
+  const canGoPrev = viewYear > todayY || (viewYear === todayY && viewMonth > todayM - 1);
+
   const goPrev = () => {
+    if (!canGoPrev) return;
     if (viewMonth === 0) {
       setViewYear((y) => y - 1);
       setViewMonth(11);
@@ -86,7 +89,12 @@ export const MonthlyCalendar: React.FC<MonthlyCalendarProps> = ({
         <button
           type="button"
           onClick={goPrev}
-          className="w-9 h-9 rounded-full border border-white/15 bg-navy-950/60 hover:border-gold-400 flex items-center justify-center text-ivory transition-colors"
+          disabled={!canGoPrev}
+          className={`w-10 h-10 rounded-full border flex items-center justify-center transition-colors ${
+            canGoPrev
+              ? 'border-white/15 bg-navy-950/60 hover:border-gold-400 text-ivory'
+              : 'border-white/5 bg-navy-950/30 text-mist/30 cursor-not-allowed'
+          }`}
           aria-label="Previous month"
         >
           <ChevronLeft className="w-4 h-4" />
@@ -95,7 +103,7 @@ export const MonthlyCalendar: React.FC<MonthlyCalendarProps> = ({
         <button
           type="button"
           onClick={goNext}
-          className="w-9 h-9 rounded-full border border-white/15 bg-navy-950/60 hover:border-gold-400 flex items-center justify-center text-ivory transition-colors"
+          className="w-10 h-10 rounded-full border border-white/15 bg-navy-950/60 hover:border-gold-400 flex items-center justify-center text-ivory transition-colors"
           aria-label="Next month"
         >
           <ChevronRight className="w-4 h-4" />
