@@ -9,6 +9,7 @@ import {
   PortfolioItem,
   QuoteItem,
   ReviewItem,
+  SeasonalEffectSettings,
   TeamAccessEntry,
   VideoItem,
 } from '../types';
@@ -29,6 +30,9 @@ interface StudioState {
   lang: Lang;
   setLang: (l: Lang) => void;
   isSupabaseLive: boolean;
+
+  seasonal: SeasonalEffectSettings;
+  setSeasonal: (next: SeasonalEffectSettings) => void;
 
   portfolio: PortfolioItem[];
   videos: VideoItem[];
@@ -84,6 +88,11 @@ const DEFAULT_TEAM: TeamAccessEntry[] = [
   },
 ];
 
+const DEFAULT_SEASONAL: SeasonalEffectSettings = {
+  mode: 'auto',
+  preview_month: null,
+};
+
 function loadSaved() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -98,6 +107,9 @@ const StudioContext = createContext<StudioState | null>(null);
 export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const saved = loadSaved();
   const [lang, setLang] = useState<Lang>(saved?.lang === 'si' ? 'si' : 'en');
+  const [seasonal, setSeasonal] = useState<SeasonalEffectSettings>(
+    saved?.seasonal ?? DEFAULT_SEASONAL
+  );
   const [portfolio, setPortfolio] = useState<PortfolioItem[]>(saved?.portfolio ?? INITIAL_PORTFOLIO);
   const [videos, setVideos] = useState<VideoItem[]>(saved?.videos ?? INITIAL_VIDEOS);
   const [offers, setOffers] = useState<OfferItem[]>(saved?.offers ?? INITIAL_OFFERS);
@@ -115,6 +127,7 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         STORAGE_KEY,
         JSON.stringify({
           lang,
+          seasonal,
           portfolio,
           videos,
           offers,
@@ -130,7 +143,7 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     } catch {
       // Ignore storage quota errors in restricted browsers
     }
-  }, [lang, portfolio, videos, offers, crew, reviews, availability, bookings, quotes, albums, teamAccess]);
+  }, [lang, seasonal, portfolio, videos, offers, crew, reviews, availability, bookings, quotes, albums, teamAccess]);
 
   const upsert = <T extends { id: string }>(
     setter: React.Dispatch<React.SetStateAction<T[]>>,
@@ -158,6 +171,8 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         lang,
         setLang,
         isSupabaseLive: isSupabaseConfigured,
+        seasonal,
+        setSeasonal,
         portfolio,
         videos,
         offers,
