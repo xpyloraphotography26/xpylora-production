@@ -30,8 +30,8 @@ export const Header: React.FC = () => {
   ];
 
   return (
-    <header className="no-print"
-      className={`fixed top-0 inset-x-0 z-50 transition-all duration-300 ${
+   <header
+      className={`no-print fixed top-0 inset-x-0 z-50 transition-all duration-300 ${
         scrolled || !isHome
           ? 'bg-navy-900/92 backdrop-blur-md border-b border-gold-400/15 py-2.5 shadow-card'
           : 'bg-gradient-to-b from-navy-950/90 via-navy-950/45 to-transparent py-4'
