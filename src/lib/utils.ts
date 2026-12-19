@@ -41,6 +41,16 @@ export function getColomboToday(): string {
   return formatter.format(new Date());
 }
 
+export function getColomboPlusDays(days: number): string {
+  const todayStr = getColomboToday();
+  const [y, m, d] = todayStr.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d + days));
+  const yy = dt.getUTCFullYear();
+  const mm = String(dt.getUTCMonth() + 1).padStart(2, '0');
+  const dd = String(dt.getUTCDate()).padStart(2, '0');
+  return `${yy}-${mm}-${dd}`;
+}
+
 export function formatLKR(amount: number): string {
   const safe = Number.isFinite(amount) ? amount : 0;
   return `LKR ${safe.toLocaleString('en-LK', {
