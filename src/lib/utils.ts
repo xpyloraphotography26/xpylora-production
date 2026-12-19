@@ -4,6 +4,20 @@ export const PHONE_SECONDARY = '071 035 7910';
 export const STUDIO_EMAIL = 'xpyloraphotography26@gmail.com';
 export const OWNER_EMAIL = 'thirubaba67hi@gmail.com';
 
+/**
+ * Enforces digits-only Sri Lankan mobile formatting:
+ * - Converts +94 / 94 prefix to leading 0
+ * - Strips all non-digit characters
+ * - Caps at 10 digits (e.g. 0706888055)
+ */
+export function sanitizeSriLankanPhoneInput(raw: string): string {
+  let digits = String(raw || '').replace(/\D/g, '');
+  if (digits.startsWith('94')) {
+    digits = '0' + digits.slice(2);
+  }
+  return digits.slice(0, 10);
+}
+
 export function normalizeSriLankanPhone(input: string): string {
   const digits = input.replace(/\D/g, '');
   if (digits.startsWith('94') && digits.length === 11) return digits;
@@ -12,9 +26,17 @@ export function normalizeSriLankanPhone(input: string): string {
   return digits;
 }
 
+/**
+ * Validates Sri Lankan phone numbers:
+ * - Must be 10 digits starting with 0 (e.g. 07XXXXXXXX or landline 0XXXXXXXXX)
+ * - Rejects dummy repeated sequences like 0000000000, 1111111111, etc.
+ */
 export function isValidSriLankanPhone(input: string): boolean {
-  const norm = normalizeSriLankanPhone(input);
-  return /^947\d{8}$/.test(norm) || /^94\d{9}$/.test(norm);
+  const clean = sanitizeSriLankanPhoneInput(input);
+  if (!/^0\d{9}$/.test(clean)) return false;
+  if (/^(\d)\1{9}$/.test(clean)) return false; // reject 0000000000, 1111111111
+  if (/^0(\d)\1{8}$/.test(clean)) return false; // reject 0777777777 etc.
+  return true;
 }
 
 export function buildWhatsAppUrl(phoneDigits: string, message: string): string {

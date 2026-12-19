@@ -1,6 +1,9 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import {
   ActivityLogEntry,
+  AnnouncementBarSettings,
+  EquipmentItem,
+  WatermarkSettings,
   AvailabilitySlot,
   BookingItem,
   ClientAlbum,
@@ -34,6 +37,21 @@ interface StudioState {
 
   seasonal: SeasonalEffectSettings;
   setSeasonal: (next: SeasonalEffectSettings) => void;
+
+  watermark: WatermarkSettings;
+  setWatermark: (next: WatermarkSettings) => void;
+  galleryWatermark: WatermarkSettings;
+  setGalleryWatermark: (next: WatermarkSettings) => void;
+
+  announcement: AnnouncementBarSettings;
+  setAnnouncement: (next: AnnouncementBarSettings) => void;
+
+  equipment: EquipmentItem[];
+  upsertEquipment: (item: EquipmentItem) => void;
+  deleteEquipment: (id: string) => void;
+
+  exportBackupJson: () => string;
+  importBackupJson: (jsonText: string) => boolean;
 
   portfolio: PortfolioItem[];
   videos: VideoItem[];
@@ -92,6 +110,28 @@ const DEFAULT_TEAM: TeamAccessEntry[] = [
   },
 ];
 
+const DEFAULT_WATERMARK: WatermarkSettings = {
+  enabled: false,
+  size_pct: 18,
+  opacity: 0.45,
+  position: 'right_top',
+  x_pct: 88,
+  y_pct: 12,
+};
+
+const DEFAULT_ANNOUNCEMENT: AnnouncementBarSettings = {
+  enabled: false,
+  text_en: 'Now booking 2027 Weddings & Live Productions — Gampaha & Island-Wide!',
+  text_si: '2027 විවාහ මංගල්‍ය සහ සජීවී විකාශන දැන් වෙන්කරවා ගන්න — ගම්පහ සහ දිවයින පුරා!',
+  link_url: '/#inquiry',
+};
+
+const DEFAULT_EQUIPMENT: EquipmentItem[] = [
+  { id: 'eq_1', name: 'Primary Mirrorless Camera Body', category: 'Camera', quantity: 2, assigned_to: 'Matheesha / Thinula', ready: true },
+  { id: 'eq_2', name: 'Drone Kit + Spare Batteries', category: 'Drone', quantity: 1, assigned_to: 'Matheesha Mihiranga', ready: true },
+  { id: 'eq_3', name: 'OBS Multi-Cam Capture & Switcher PC', category: 'Live / OBS', quantity: 1, assigned_to: 'Thinula Nethsuka', ready: true },
+];
+
 const DEFAULT_SEASONAL: SeasonalEffectSettings = {
   mode: 'auto',
   preview_month: null,
@@ -114,6 +154,18 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [seasonal, setSeasonal] = useState<SeasonalEffectSettings>(
     saved?.seasonal ?? DEFAULT_SEASONAL
   );
+  const [watermark, setWatermark] = useState<WatermarkSettings>(
+    saved?.watermark ?? DEFAULT_WATERMARK
+  );
+  const [galleryWatermark, setGalleryWatermark] = useState<WatermarkSettings>(
+    saved?.galleryWatermark ?? DEFAULT_WATERMARK
+  );
+  const [announcement, setAnnouncement] = useState<AnnouncementBarSettings>(
+    saved?.announcement ?? DEFAULT_ANNOUNCEMENT
+  );
+  const [equipment, setEquipment] = useState<EquipmentItem[]>(
+    saved?.equipment ?? DEFAULT_EQUIPMENT
+  );
   const [portfolio, setPortfolio] = useState<PortfolioItem[]>(saved?.portfolio ?? INITIAL_PORTFOLIO);
   const [videos, setVideos] = useState<VideoItem[]>(saved?.videos ?? INITIAL_VIDEOS);
   const [offers, setOffers] = useState<OfferItem[]>(saved?.offers ?? INITIAL_OFFERS);
@@ -133,6 +185,10 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         JSON.stringify({
           lang,
           seasonal,
+          watermark,
+          galleryWatermark,
+          announcement,
+          equipment,
           portfolio,
           videos,
           offers,
@@ -150,7 +206,7 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     } catch {
       // Ignore storage quota errors in restricted browsers
     }
-  }, [lang, seasonal, portfolio, videos, offers, crew, reviews, availability, bookings, quotes, albums, teamAccess, activityLog]);
+  }, [lang, seasonal, watermark, galleryWatermark, announcement, equipment, portfolio, videos, offers, crew, reviews, availability, bookings, quotes, albums, teamAccess, activityLog]);
 
   const upsert = <T extends { id: string }>(
     setter: React.Dispatch<React.SetStateAction<T[]>>,
@@ -180,6 +236,65 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         isSupabaseLive: isSupabaseConfigured,
         seasonal,
         setSeasonal,
+        watermark,
+        setWatermark,
+        galleryWatermark,
+        setGalleryWatermark,
+        announcement,
+        setAnnouncement,
+        equipment,
+        upsertEquipment: (item) => upsert(setEquipment, item),
+        deleteEquipment: (id) => remove(setEquipment, id),
+        exportBackupJson: () =>
+          JSON.stringify(
+            {
+              exported_at: new Date().toISOString(),
+              lang,
+              seasonal,
+              watermark,
+              galleryWatermark,
+              announcement,
+              equipment,
+              portfolio,
+              videos,
+              offers,
+              crew,
+              reviews,
+              availability,
+              bookings,
+              quotes,
+              albums,
+              teamAccess,
+              activityLog,
+            },
+            null,
+            2
+          ),
+        importBackupJson: (jsonText: string) => {
+          try {
+            const parsed = JSON.parse(jsonText);
+            if (!parsed || typeof parsed !== 'object') return false;
+            if (parsed.seasonal) setSeasonal(parsed.seasonal);
+            if (parsed.watermark) setWatermark(parsed.watermark);
+            if (parsed.galleryWatermark) setGalleryWatermark(parsed.galleryWatermark);
+            if (parsed.announcement) setAnnouncement(parsed.announcement);
+            if (Array.isArray(parsed.equipment)) setEquipment(parsed.equipment);
+            if (Array.isArray(parsed.portfolio)) setPortfolio(parsed.portfolio);
+            if (Array.isArray(parsed.videos)) setVideos(parsed.videos);
+            if (Array.isArray(parsed.offers)) setOffers(parsed.offers);
+            if (Array.isArray(parsed.crew)) setCrew(parsed.crew);
+            if (Array.isArray(parsed.reviews)) setReviews(parsed.reviews);
+            if (Array.isArray(parsed.availability)) setAvailability(parsed.availability);
+            if (Array.isArray(parsed.bookings)) setBookings(parsed.bookings);
+            if (Array.isArray(parsed.quotes)) setQuotes(parsed.quotes);
+            if (Array.isArray(parsed.albums)) setAlbums(parsed.albums);
+            if (Array.isArray(parsed.teamAccess)) setTeamAccess(parsed.teamAccess);
+            if (Array.isArray(parsed.activityLog)) setActivityLog(parsed.activityLog);
+            return true;
+          } catch {
+            return false;
+          }
+        },
         portfolio,
         videos,
         offers,
