@@ -13,6 +13,13 @@
     overflow-x: hidden;
   }
 
+  img {
+    -webkit-user-drag: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+
   :focus-visible {
     outline: 2px solid #d3af70;
     outline-offset: 2px;
@@ -41,7 +48,14 @@
   box-shadow: 0 24px 60px -24px rgba(0, 0, 0, 0.75);
 }
 
-/* Smooth custom scrollbar */
+.protected-photo {
+  pointer-events: none;
+  -webkit-user-drag: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
@@ -65,7 +79,6 @@
   }
 }
 
-/* Print styles for A4 Quotations */
 @media print {
   body {
     background: #ffffff !important;
