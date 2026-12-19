@@ -34,11 +34,13 @@ import {
   isOfferActive,
   isSafeHttpsUrl,
   isValidSriLankanPhone,
+  sanitizeSriLankanPhoneInput,
   makeId,
 } from '../lib/utils';
 import { SOCIAL_LINKS } from '../data/seed';
 import { Lightbox } from '../components/Lightbox';
 import { MonthlyCalendar } from '../components/MonthlyCalendar';
+import { ReelsCarousel } from '../components/ReelsCarousel';
 
 const SERVICE_ICONS = {
   photography: Camera,
@@ -101,7 +103,7 @@ const EVENT_TYPE_OPTIONS = [
 const SERVICE_CHOICES = ['Photography', 'Cinematography / Video', 'Drone Coverage', 'Live Broadcasting'];
 
 export const HomePage: React.FC = () => {
-  const { lang, portfolio, videos, offers, crew, reviews, availability, upsertBooking, isSupabaseLive } =
+  const { lang, portfolio, videos, offers, crew, reviews, availability, galleryWatermark, upsertBooking, isSupabaseLive } =
     useStudio();
   const text = t(lang);
 
@@ -736,6 +738,16 @@ ${esc(snapshot.notes)}</div>` : ''}
                         <span>@{member.instagram.replace(/^@/, '')}</span>
                       </a>
                     )}
+                    {member.facebook && (
+                      <a href={member.facebook.startsWith('http') ? member.facebook : `https://www.facebook.com/${member.facebook}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 hover:text-gold-300">
+                        <span>Facebook</span>
+                      </a>
+                    )}
+                    {member.tiktok && (
+                      <a href={member.tiktok.startsWith('http') ? member.tiktok : `https://www.tiktok.com/@${member.tiktok.replace(/^@/, '')}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 hover:text-gold-300">
+                        <span>TikTok</span>
+                      </a>
+                    )}
                   </div>
                 </div>
               </div>
@@ -773,7 +785,7 @@ ${esc(snapshot.notes)}</div>` : ''}
                   </div>
                   <p className="text-sm text-ivory/90 leading-relaxed">“{rev.comment}”</p>
                   <div className="pt-3 border-t border-white/10">
-                    <p className="text-sm font-semibold text-ivory">{rev.client_name}</p>
+                    <p className="text-sm font-semibold text-ivory inline-flex items-center gap-1.5">{rev.client_name}{rev.verified ? <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/35 text-emerald-300 text-[10px] font-semibold">✓ Verified</span> : null}</p>
                     <p className="text-xs text-mist">{rev.event_type}</p>
                   </div>
                 </div>
@@ -839,10 +851,31 @@ ${esc(snapshot.notes)}</div>` : ''}
                     onContextMenu={(e) => e.preventDefault()}
                     className="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-500 protected-photo"
                   />
+                  {galleryWatermark.enabled && (
+                    <img
+                      src="/brand/logo-white.png"
+                      alt=""
+                      aria-hidden="true"
+                      style={{
+                        position: 'absolute',
+                        width: `${galleryWatermark.size_pct}%`,
+                        opacity: galleryWatermark.opacity,
+                        pointerEvents: 'none',
+                        zIndex: 15,
+                        ...(galleryWatermark.position === 'right_top'
+                          ? { top: '12px', right: '12px' }
+                          : galleryWatermark.position === 'bottom_right'
+                          ? { bottom: '12px', right: '12px' }
+                          : galleryWatermark.position === 'center'
+                          ? { top: '50%', left: '50%', transform: 'translate(-50%, -50%)' }
+                          : { left: `${galleryWatermark.x_pct}%`, top: `${galleryWatermark.y_pct}%`, transform: 'translate(-50%, -50%)' }),
+                      }}
+                    />
+                  )}
                   <div className="absolute inset-0 bg-gradient-to-t from-navy-950/90 via-navy-950/15 to-transparent opacity-90 group-hover:opacity-100 transition-opacity z-10" />
                   <div className="absolute bottom-0 inset-x-0 p-5 z-20">
                     <p className="text-[10px] uppercase tracking-[0.22em] text-gold-400 mb-1">
-                      {text.portfolio.categories[item.category]}
+                      {item.custom_category || text.portfolio.categories[item.category]}
                     </p>
                     <p className="font-serif text-lg text-ivory">
                       {lang === 'si' ? item.title_si : item.title_en}
@@ -889,36 +922,7 @@ ${esc(snapshot.notes)}</div>` : ''}
               </div>
             </div>
           ) : (
-            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
-              {publishedVideos.map((vid) => (
-                <div key={vid.id} className="editorial-card rounded-2xl overflow-hidden flex flex-col">
-                  {vid.thumbnail_url ? (
-                    <img src={vid.thumbnail_url} alt={vid.title} draggable={false} className="w-full h-48 object-cover protected-photo" />
-                  ) : (
-                    <div className="w-full h-48 bg-navy-800 flex items-center justify-center">
-                      <Film className="w-10 h-10 text-gold-400/60" />
-                    </div>
-                  )}
-                  <div className="p-5 flex-1 flex flex-col justify-between">
-                    <div>
-                      <p className="text-[11px] uppercase tracking-widest text-gold-400">{vid.platform} · {vid.category}</p>
-                      <h3 className="font-serif text-lg text-ivory mt-1">{vid.title}</h3>
-                    </div>
-                    {isSafeHttpsUrl(vid.url) && (
-                      <a
-                        href={vid.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-gold-300 mt-4 hover:text-gold-400"
-                      >
-                        <span>{text.films.watchBtn}</span>
-                        <ExternalLink className="w-3.5 h-3.5" />
-                      </a>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
+            <ReelsCarousel videos={publishedVideos} />
           )}
         </div>
       </section>
@@ -1084,9 +1088,9 @@ ${esc(snapshot.notes)}</div>` : ''}
                     <input
                       type="tel"
                       required
-                      placeholder="070 688 8055"
+                      placeholder="0706888055" maxLength={10} inputMode="numeric"
                       value={form.phone}
-                      onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                      onChange={(e) => setForm({ ...form, phone: sanitizeSriLankanPhoneInput(e.target.value) })}
                       className="w-full rounded-xl bg-navy-950/80 border border-white/15 px-4 py-3 text-sm text-ivory focus:border-gold-400 focus:outline-none"
                     />
                   </div>

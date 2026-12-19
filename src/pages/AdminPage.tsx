@@ -25,6 +25,11 @@ import {
   History,
   Clock,
   BellRing,
+  Wrench,
+  HardDrive,
+  Link2,
+  Check,
+  FileDown,
 } from 'lucide-react';
 import { useStudio } from '../lib/store';
 import {
@@ -50,13 +55,16 @@ import {
   formatLKR,
   generateReferenceCode,
   getColomboToday,
+  isValidSriLankanPhone,
   makeId,
+  sanitizeSriLankanPhoneInput,
 } from '../lib/utils';
 import { supabase } from '../lib/supabase';
 import { SEASONAL_MONTH_LABELS } from '../components/SeasonalEffects';
 import { autoTranslateText, extractYouTubeThumbnail } from '../lib/translate';
 import { ImageUploadField } from '../components/ImageUploadField';
 import { AnalyticsPanel } from '../components/AnalyticsPanel';
+import { openDarkBlueQuotePdf, openDarkBlueReceiptPdf } from '../lib/pdf';
 
 type TabKey =
   | 'dashboard'
@@ -70,6 +78,7 @@ type TabKey =
   | 'quotes'
   | 'albums'
   | 'team'
+  | 'equipment'
   | 'activity';
 
 const TABS: Array<{ key: TabKey; label: string; icon: React.ComponentType<{ className?: string }> }> = [
@@ -84,6 +93,7 @@ const TABS: Array<{ key: TabKey; label: string; icon: React.ComponentType<{ clas
   { key: 'quotes', label: 'Quotes', icon: FileText },
   { key: 'albums', label: 'Albums', icon: FolderLock },
   { key: 'team', label: 'Team Access', icon: ShieldCheck },
+  { key: 'equipment', label: 'Equipment', icon: Wrench },
   { key: 'activity', label: 'Activity Log', icon: History },
 ];
 
@@ -113,6 +123,49 @@ export const AdminPage: React.FC = () => {
   const [editingTeam, setEditingTeam] = useState<TeamAccessEntry | null>(null);
   const [newPayment, setNewPayment] = useState({ amount: '', note: '' });
   const [rawSelectedText, setRawSelectedText] = useState('');
+  const [inviteForm, setInviteForm] = useState({ name: '', phone: '', eventType: 'Wedding', venue: '' });
+  const [newEq, setNewEq] = useState({ name: '', category: 'Camera' as 'Camera' | 'Lens' | 'Drone' | 'Lighting' | 'Live / OBS' | 'Audio' | 'Other', quantity: 1, assigned_to: '' });
+  const [backupMsg, setBackupMsg] = useState('');
+
+  const handleCreateVerifiedReviewLink = () => {
+    if (!inviteForm.name.trim() || !isValidSriLankanPhone(inviteForm.phone)) {
+      alert('Please enter client name and a valid 10-digit Sri Lankan phone number (e.g. 0706888055).');
+      return;
+    }
+    const token = Math.random().toString(36).slice(2, 9).toUpperCase();
+    const link = `${window.location.origin}/?review_invite=${token}`;
+    const msg = `Hello ${inviteForm.name.trim()}! Thank you for choosing XPYLORA Production for your ${inviteForm.eventType}${inviteForm.venue ? ` at ${inviteForm.venue}` : ''}. Could you kindly share a quick verified review using this link? ${link}`;
+    window.open(buildWhatsAppUrl(inviteForm.phone, msg), '_blank', 'noopener,noreferrer');
+    studio.logActivity('Verified Review Link', `${inviteForm.name} (${inviteForm.eventType})`, authEmail || 'Owner');
+    setInviteForm({ name: '', phone: '', eventType: 'Wedding', venue: '' });
+  };
+
+  const handleExportJsonBackup = () => {
+    const json = studio.exportBackupJson();
+    const blob = new Blob([json], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `xpylora-backup-${getColomboToday()}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    studio.logActivity('Backup JSON', 'Downloaded full studio backup JSON', authEmail || 'Owner');
+    setBackupMsg('Backup JSON downloaded successfully!');
+  };
+
+  const handleRestoreJsonBackup = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const ok = studio.importBackupJson(String(reader.result || ''));
+      setBackupMsg(ok ? 'Backup restored successfully!' : 'Invalid backup JSON file.');
+      if (ok) studio.logActivity('Restore JSON', `Restored from ${file.name}`, authEmail || 'Owner');
+    };
+    reader.readAsText(file);
+  };
   const [translatingKey, setTranslatingKey] = useState<string | null>(null);
   const [translateError, setTranslateError] = useState<string>('');
 
@@ -630,6 +683,120 @@ export const AdminPage: React.FC = () => {
 
             <AnalyticsPanel bookings={studio.bookings} />
 
+            {/* Storage Usage Meter + Cleanup Alerts + Backup/Restore */}
+            <div className="grid md:grid-cols-2 gap-4">
+              <div className="editorial-card rounded-2xl p-6 space-y-3">
+                <div className="flex items-center gap-2 text-gold-300">
+                  <HardDrive className="w-4 h-4" />
+                  <h3 className="font-serif text-lg">Supabase Storage Meter (1 GB Free)</h3>
+                </div>
+                {(() => {
+                  const usedMb = studio.albums.reduce((s, a) => s + (a.estimated_mb || 0), 0);
+                  const pct = Math.min(100, Math.round((usedMb / 1024) * 100));
+                  const expired = studio.albums.filter((a) => a.expires_at < getColomboToday() && a.status === 'active');
+                  return (
+                    <>
+                      <div className="flex justify-between text-xs text-mist">
+                        <span>Estimated Album Usage: <strong className="text-ivory">{usedMb} MB</strong> / 1024 MB</span>
+                        <span className="text-gold-300 font-mono">{pct}%</span>
+                      </div>
+                      <div className="h-2.5 rounded-full bg-navy-950 overflow-hidden border border-white/10">
+                        <div className={`h-full rounded-full ${pct > 80 ? 'bg-red-400' : 'bg-gold-400'}`} style={{ width: `${pct}%` }} />
+                      </div>
+                      {expired.length > 0 && (
+                        <div className="p-2.5 rounded-lg bg-red-500/15 border border-red-400/35 text-xs text-red-200 flex items-center gap-2">
+                          <AlertTriangle className="w-4 h-4 shrink-0" />
+                          <span>{expired.length} album(s) expired! Please delete unused files to free storage.</span>
+                        </div>
+                      )}
+                    </>
+                  );
+                })()}
+              </div>
+
+              <div className="editorial-card rounded-2xl p-6 space-y-3">
+                <h3 className="font-serif text-lg text-gold-300">One-Click Backup &amp; Restore (JSON)</h3>
+                <p className="text-xs text-mist">Save all studio data safely to your device, or restore anytime.</p>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={handleExportJsonBackup}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-gold-400 text-navy-950 text-xs font-semibold hover:bg-gold-300"
+                  >
+                    <Download className="w-3.5 h-3.5" /> Download Backup JSON
+                  </button>
+                  <label className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-white/20 bg-navy-950/60 text-ivory/85 text-xs cursor-pointer hover:bg-white/10">
+                    <Upload className="w-3.5 h-3.5" /> Restore JSON
+                    <input type="file" accept="application/json" onChange={handleRestoreJsonBackup} className="hidden" />
+                  </label>
+                </div>
+                {backupMsg && <p className="text-xs text-emerald-300">{backupMsg}</p>}
+              </div>
+            </div>
+
+            {/* Announcement Top Bar Editor */}
+            <div className="editorial-card rounded-2xl p-6 space-y-3">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <h3 className="font-serif text-lg text-gold-300">Top Announcement Bar (Notification)</h3>
+                  <p className="text-xs text-mist">Show a gold banner at the very top of the public website.</p>
+                </div>
+                <label className="inline-flex items-center gap-2 text-xs text-ivory cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={studio.announcement.enabled}
+                    onChange={(e) => studio.setAnnouncement({ ...studio.announcement, enabled: e.target.checked })}
+                    className="accent-gold-400"
+                  />
+                  <span>{studio.announcement.enabled ? 'ON' : 'OFF'}</span>
+                </label>
+              </div>
+              <div className="grid sm:grid-cols-2 gap-3 text-xs">
+                <Input label="Text (English)" value={studio.announcement.text_en} onChange={(v) => studio.setAnnouncement({ ...studio.announcement, text_en: v })} />
+                <Input label="Text (Sinhala)" value={studio.announcement.text_si} onChange={(v) => studio.setAnnouncement({ ...studio.announcement, text_si: v })} />
+              </div>
+            </div>
+
+            {/* Auto Watermark Studio (Gallery + Client Albums) */}
+            <div className="editorial-card rounded-2xl p-6 space-y-4">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <h3 className="font-serif text-lg text-gold-300">Auto Watermark Controls (Logo Overlay)</h3>
+                  <p className="text-xs text-mist">Toggle watermark ON/OFF, adjust size, opacity, and position (Right Top / Bottom Right / Center / X-Y).</p>
+                </div>
+                <label className="inline-flex items-center gap-2 text-xs text-ivory cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={studio.galleryWatermark.enabled}
+                    onChange={(e) => studio.setGalleryWatermark({ ...studio.galleryWatermark, enabled: e.target.checked })}
+                    className="accent-gold-400"
+                  />
+                  <span>Gallery: {studio.galleryWatermark.enabled ? 'ON' : 'OFF'}</span>
+                </label>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                <label className="block">
+                  <span className="text-gold-300 block mb-1">Position</span>
+                  <select
+                    value={studio.galleryWatermark.position}
+                    onChange={(e) => studio.setGalleryWatermark({ ...studio.galleryWatermark, position: e.target.value as 'right_top' | 'bottom_right' | 'center' | 'custom' })}
+                    className="w-full rounded-lg bg-navy-950 border border-white/15 px-3 py-2 text-ivory"
+                  >
+                    <option value="right_top">Right Top</option>
+                    <option value="bottom_right">Bottom Right</option>
+                    <option value="center">Center</option>
+                    <option value="custom">Custom X/Y</option>
+                  </select>
+                </label>
+                <Input label="Size (%)" type="number" value={String(studio.galleryWatermark.size_pct)} onChange={(v) => studio.setGalleryWatermark({ ...studio.galleryWatermark, size_pct: Math.min(60, Math.max(8, Number(v) || 18)) })} />
+                <Input label="Opacity (0.1–1)" type="number" value={String(studio.galleryWatermark.opacity)} onChange={(v) => studio.setGalleryWatermark({ ...studio.galleryWatermark, opacity: Math.min(1, Math.max(0.1, Number(v) || 0.45)) })} />
+                <div className="grid grid-cols-2 gap-1.5">
+                  <Input label="X %" type="number" value={String(studio.galleryWatermark.x_pct)} onChange={(v) => studio.setGalleryWatermark({ ...studio.galleryWatermark, x_pct: Math.min(100, Math.max(0, Number(v) || 88)) })} />
+                  <Input label="Y %" type="number" value={String(studio.galleryWatermark.y_pct)} onChange={(v) => studio.setGalleryWatermark({ ...studio.galleryWatermark, y_pct: Math.min(100, Math.max(0, Number(v) || 12)) })} />
+                </div>
+              </div>
+            </div>
+
             {/* Seasonal Monthly Effects Control */}
             <div className="editorial-card rounded-2xl p-6 space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -797,6 +964,14 @@ export const AdminPage: React.FC = () => {
                         >
                           <BellRing className="w-4 h-4" />
                         </a>
+                        <button
+                          type="button"
+                          onClick={() => openDarkBlueReceiptPdf(b)}
+                          className="p-2 rounded-lg bg-sky-500/15 text-sky-300 hover:bg-sky-500/25"
+                          title="Download Dark-Blue Payment Receipt PDF"
+                        >
+                          <FileDown className="w-4 h-4" />
+                        </button>
                         <button type="button" onClick={() => setEditingBooking(b)} className="p-2 rounded-lg bg-white/10 text-ivory hover:bg-white/20">
                           <Pencil className="w-4 h-4" />
                         </button>
@@ -1055,6 +1230,22 @@ export const AdminPage: React.FC = () => {
                 <Plus className="w-4 h-4" /> Add Review
               </button>
             </div>
+            <div className="editorial-card rounded-2xl p-5 space-y-3 border border-gold-400/25">
+              <div className="flex items-center gap-2 text-gold-300">
+                <Link2 className="w-4 h-4" />
+                <h3 className="font-serif text-lg">Send a Verified Review Link</h3>
+              </div>
+              <p className="text-xs text-mist">Creates a one-time link &amp; opens WhatsApp. Submitted reviews wait for your approval and receive a ✓ Verified Client badge.</p>
+              <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+                <Input label="Client Name *" value={inviteForm.name} onChange={(v) => setInviteForm({ ...inviteForm, name: v })} />
+                <Input label="WhatsApp (10 digits) *" value={inviteForm.phone} onChange={(v) => setInviteForm({ ...inviteForm, phone: sanitizeSriLankanPhoneInput(v) })} />
+                <Input label="Event Type" value={inviteForm.eventType} onChange={(v) => setInviteForm({ ...inviteForm, eventType: v })} />
+                <Input label="Venue (Optional)" value={inviteForm.venue} onChange={(v) => setInviteForm({ ...inviteForm, venue: v })} />
+              </div>
+              <button type="button" onClick={handleCreateVerifiedReviewLink} className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-gold-400 text-navy-950 text-xs font-semibold hover:bg-gold-300">
+                <MessageCircle className="w-3.5 h-3.5" /> Create Link &amp; Open WhatsApp
+              </button>
+            </div>
             {studio.reviews.length === 0 ? (
               <div className="editorial-card rounded-2xl p-8 text-center text-sm text-mist">No reviews yet. Only approved genuine reviews appear publicly.</div>
             ) : (
@@ -1122,7 +1313,8 @@ export const AdminPage: React.FC = () => {
                         <p className="text-xs text-mist">{q.event_type} · {q.event_date}</p>
                       </div>
                       <div className="flex gap-2">
-                        <button type="button" onClick={() => setPrintQuote(q)} className="p-2 rounded-lg bg-gold-400/20 text-gold-300" title="Print / View A4 Quote"><Printer className="w-4 h-4" /></button>
+                        <button type="button" onClick={() => openDarkBlueQuotePdf(q, 'QUOTATION')} className="p-2 rounded-lg bg-gold-400/20 text-gold-300" title="Dark-Blue Quotation PDF"><Printer className="w-4 h-4" /></button>
+                        <button type="button" onClick={() => openDarkBlueQuotePdf(q, 'INVOICE')} className="px-2 py-1 rounded-lg bg-emerald-500/15 text-emerald-300 text-[11px] font-semibold" title="Dark-Blue Invoice PDF">INV</button>
                         <button type="button" onClick={() => setEditingQuote(q)} className="p-2 rounded-lg bg-white/10 text-ivory"><Pencil className="w-4 h-4" /></button>
                         <button type="button" onClick={() => studio.deleteQuote(q.id)} className="p-2 rounded-lg bg-red-500/15 text-red-300"><Trash2 className="w-4 h-4" /></button>
                       </div>
@@ -1224,6 +1416,54 @@ export const AdminPage: React.FC = () => {
           </div>
         )}
 
+        {/* TAB: EQUIPMENT & CREW CHECKLIST */}
+        {tab === 'equipment' && (
+          <div className="space-y-4">
+            <h2 className="font-serif text-2xl text-ivory">Equipment &amp; Crew Checklist</h2>
+            <div className="editorial-card rounded-2xl p-5 grid sm:grid-cols-4 gap-3 text-xs items-end">
+              <Input label="Gear / Item Name" value={newEq.name} onChange={(v) => setNewEq({ ...newEq, name: v })} />
+              <label className="block">
+                <span className="text-gold-300 block mb-1">Category</span>
+                <select value={newEq.category} onChange={(e) => setNewEq({ ...newEq, category: e.target.value as any })} className="w-full rounded-lg bg-navy-950 border border-white/15 px-3 py-2 text-ivory">
+                  {['Camera', 'Lens', 'Drone', 'Lighting', 'Live / OBS', 'Audio', 'Other'].map((c) => <option key={c} value={c}>{c}</option>)}
+                </select>
+              </label>
+              <Input label="Assigned To" value={newEq.assigned_to} onChange={(v) => setNewEq({ ...newEq, assigned_to: v })} />
+              <button
+                type="button"
+                onClick={() => {
+                  if (!newEq.name.trim()) return;
+                  studio.upsertEquipment({ id: makeId('eq'), name: newEq.name.trim(), category: newEq.category, quantity: 1, assigned_to: newEq.assigned_to, ready: true });
+                  setNewEq({ name: '', category: 'Camera', quantity: 1, assigned_to: '' });
+                }}
+                className="py-2.5 px-4 rounded-full bg-gold-400 text-navy-950 font-semibold text-xs hover:bg-gold-300"
+              >
+                + Add Item
+              </button>
+            </div>
+            <div className="grid gap-2.5">
+              {studio.equipment.map((item) => (
+                <div key={item.id} className="editorial-card rounded-xl p-4 flex items-center justify-between gap-4 text-xs">
+                  <div className="flex items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => studio.upsertEquipment({ ...item, ready: !item.ready })}
+                      className={`w-6 h-6 rounded-md border flex items-center justify-center ${item.ready ? 'bg-emerald-500/20 border-emerald-400 text-emerald-300' : 'border-white/20 text-transparent'}`}
+                    >
+                      <Check className="w-3.5 h-3.5" />
+                    </button>
+                    <div>
+                      <p className={`font-medium ${item.ready ? 'text-ivory' : 'text-mist'}`}>{item.name} <span className="text-gold-400 ml-1">({item.category})</span></p>
+                      <p className="text-mist">{item.assigned_to || 'Unassigned'} · {item.ready ? 'Ready for Event' : 'Needs Check / Charging'}</p>
+                    </div>
+                  </div>
+                  <button type="button" onClick={() => studio.deleteEquipment(item.id)} className="p-2 rounded-lg bg-red-500/15 text-red-300"><Trash2 className="w-3.5 h-3.5" /></button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
         {/* TAB: ACTIVITY LOG */}
         {tab === 'activity' && (
           <div className="space-y-4">
@@ -1317,7 +1557,7 @@ export const AdminPage: React.FC = () => {
           <div className="space-y-3 text-xs">
             <Input label="Client Name" value={editingBooking.client_name} onChange={(v) => setEditingBooking({ ...editingBooking, client_name: v })} />
             <div className="grid grid-cols-2 gap-3">
-              <Input label="Phone" value={editingBooking.phone} onChange={(v) => setEditingBooking({ ...editingBooking, phone: v })} />
+              <Input label="Phone (10 digits, 0–9)" value={editingBooking.phone} onChange={(v) => setEditingBooking({ ...editingBooking, phone: sanitizeSriLankanPhoneInput(v) })} />
               <Input label="Event Date" type="date" value={editingBooking.event_date} onChange={(v) => setEditingBooking({ ...editingBooking, event_date: v })} />
             </div>
             <div className="grid grid-cols-2 gap-3">
@@ -1502,6 +1742,7 @@ export const AdminPage: React.FC = () => {
               onChange={(v) => setEditingPortfolio({ ...editingPortfolio, image_url: v })}
               onUploaded={(info) => studio.logActivity('Upload Image', `Portfolio photo (${info.source})`, authEmail || 'Owner')}
             />
+            <Input label="Custom Category Name (Optional — overrides dropdown)" value={editingPortfolio.custom_category || ''} onChange={(v) => setEditingPortfolio({ ...editingPortfolio, custom_category: v })} />
             <Input label="Alt Text" value={editingPortfolio.alt_text} onChange={(v) => setEditingPortfolio({ ...editingPortfolio, alt_text: v })} />
             <label className="flex items-center gap-2 text-ivory">
               <input type="checkbox" checked={editingPortfolio.published} onChange={(e) => setEditingPortfolio({ ...editingPortfolio, published: e.target.checked })} className="accent-gold-400" />
@@ -1688,6 +1929,10 @@ export const AdminPage: React.FC = () => {
               <Input label="Phone (Optional)" value={editingCrew.phone || ''} onChange={(v) => setEditingCrew({ ...editingCrew, phone: v })} />
               <Input label="Instagram Handle" value={editingCrew.instagram || ''} onChange={(v) => setEditingCrew({ ...editingCrew, instagram: v })} />
             </div>
+            <div className="grid grid-cols-2 gap-3">
+              <Input label="Facebook Profile (Optional)" value={editingCrew.facebook || ''} onChange={(v) => setEditingCrew({ ...editingCrew, facebook: v })} />
+              <Input label="TikTok Profile (Optional)" value={editingCrew.tiktok || ''} onChange={(v) => setEditingCrew({ ...editingCrew, tiktok: v })} />
+            </div>
             <ImageUploadField
               label="Crew Member Photo"
               folder="crew"
@@ -1719,6 +1964,10 @@ export const AdminPage: React.FC = () => {
               <input type="checkbox" checked={editingReview.approved} onChange={(e) => setEditingReview({ ...editingReview, approved: e.target.checked })} className="accent-gold-400" />
               <span>Approved for public display</span>
             </label>
+            <label className="flex items-center gap-2 text-emerald-300">
+              <input type="checkbox" checked={Boolean(editingReview.verified)} onChange={(e) => setEditingReview({ ...editingReview, verified: e.target.checked })} className="accent-emerald-400" />
+              <span>✓ Verified Client Badge</span>
+            </label>
             <SaveButton onClick={() => { studio.upsertReview(editingReview); setEditingReview(null); }} />
           </div>
         </Modal>
@@ -1729,7 +1978,7 @@ export const AdminPage: React.FC = () => {
           <div className="space-y-3 text-xs">
             <div className="grid grid-cols-2 gap-3">
               <Input label="Client Name" value={editingQuote.client_name} onChange={(v) => setEditingQuote({ ...editingQuote, client_name: v })} />
-              <Input label="Client Phone" value={editingQuote.client_phone} onChange={(v) => setEditingQuote({ ...editingQuote, client_phone: v })} />
+              <Input label="Client Phone (10 digits, 0–9)" value={editingQuote.client_phone} onChange={(v) => setEditingQuote({ ...editingQuote, client_phone: sanitizeSriLankanPhoneInput(v) })} />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <Input label="Event Type" value={editingQuote.event_type} onChange={(v) => setEditingQuote({ ...editingQuote, event_type: v })} />
