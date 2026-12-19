@@ -22,6 +22,9 @@ import {
   Download,
   Languages,
   Upload,
+  History,
+  Clock,
+  BellRing,
 } from 'lucide-react';
 import { useStudio } from '../lib/store';
 import {
@@ -52,6 +55,8 @@ import {
 import { supabase } from '../lib/supabase';
 import { SEASONAL_MONTH_LABELS } from '../components/SeasonalEffects';
 import { autoTranslateText, extractYouTubeThumbnail } from '../lib/translate';
+import { ImageUploadField } from '../components/ImageUploadField';
+import { AnalyticsPanel } from '../components/AnalyticsPanel';
 
 type TabKey =
   | 'dashboard'
@@ -64,7 +69,8 @@ type TabKey =
   | 'reviews'
   | 'quotes'
   | 'albums'
-  | 'team';
+  | 'team'
+  | 'activity';
 
 const TABS: Array<{ key: TabKey; label: string; icon: React.ComponentType<{ className?: string }> }> = [
   { key: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -78,6 +84,7 @@ const TABS: Array<{ key: TabKey; label: string; icon: React.ComponentType<{ clas
   { key: 'quotes', label: 'Quotes', icon: FileText },
   { key: 'albums', label: 'Albums', icon: FolderLock },
   { key: 'team', label: 'Team Access', icon: ShieldCheck },
+  { key: 'activity', label: 'Activity Log', icon: History },
 ];
 
 export const AdminPage: React.FC = () => {
@@ -108,6 +115,121 @@ export const AdminPage: React.FC = () => {
   const [rawSelectedText, setRawSelectedText] = useState('');
   const [translatingKey, setTranslatingKey] = useState<string | null>(null);
   const [translateError, setTranslateError] = useState<string>('');
+
+  const getCountdownBadge = (dateStr: string) => {
+    if (!dateStr) return null;
+    const today = getColomboToday();
+    const d1 = new Date(`${today}T00:00:00+05:30`).getTime();
+    const d2 = new Date(`${dateStr}T00:00:00+05:30`).getTime();
+    const diff = Math.round((d2 - d1) / (1000 * 60 * 60 * 24));
+    if (diff === 0) return { label: 'TODAY', cls: 'bg-red-500/20 text-red-200 border-red-400/40' };
+    if (diff === 1) return { label: 'TOMORROW', cls: 'bg-amber-500/20 text-amber-200 border-amber-400/40' };
+    if (diff > 1 && diff <= 7) return { label: `D-${diff}`, cls: 'bg-amber-500/15 text-amber-300 border-amber-400/30' };
+    if (diff > 7) return { label: `In ${diff}d`, cls: 'bg-sky-500/15 text-sky-300 border-sky-400/30' };
+    return { label: 'Past', cls: 'bg-slate-500/20 text-slate-300 border-white/10' };
+  };
+
+  const exportBookingsCsv = () => {
+    const headers = ['Ref', 'Client', 'Phone', 'Event', 'Package', 'Date', 'Location', 'Status', 'Total (LKR)', 'Paid (LKR)', 'Balance (LKR)'];
+    const escapeCsv = (val: unknown) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+    const rows = studio.bookings.map((b) => {
+      const paid = b.payments.reduce((s, p) => s + p.amount, 0);
+      const bal = Math.max(0, b.total_amount - paid);
+      return [
+        b.reference_code,
+        b.client_name,
+        b.phone,
+        b.event_type,
+        b.package_tier || '',
+        b.event_date,
+        b.location,
+        b.status,
+        b.total_amount,
+        paid,
+        bal,
+      ]
+        .map(escapeCsv)
+        .join(',');
+    });
+    const csv = '\uFEFF' + [headers.join(','), ...rows].join('\r\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `xpylora-bookings-${getColomboToday()}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    studio.logActivity('Export CSV', `Exported ${studio.bookings.length} booking(s) to CSV`, authEmail || 'Owner');
+  };
+
+  const exportBookingsPdf = () => {
+    const esc = (s: unknown) =>
+      String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const origin = window.location.origin;
+    let grandTotal = 0;
+    let grandPaid = 0;
+    const rowsHtml = studio.bookings
+      .map((b) => {
+        const paid = b.payments.reduce((s, p) => s + p.amount, 0);
+        const bal = Math.max(0, b.total_amount - paid);
+        grandTotal += b.total_amount || 0;
+        grandPaid += paid;
+        return `<tr>
+          <td class="mono">${esc(b.reference_code)}</td>
+          <td>${esc(b.client_name)}<br><small>${esc(b.phone)}</small></td>
+          <td>${esc(b.event_type)}${b.package_tier ? `<br><small>${esc(b.package_tier)}</small>` : ''}</td>
+          <td>${esc(b.event_date)}</td>
+          <td>${esc(b.status.toUpperCase())}</td>
+          <td class="num">${(b.total_amount || 0).toLocaleString()}</td>
+          <td class="num">${paid.toLocaleString()}</td>
+          <td class="num"><strong>${bal.toLocaleString()}</strong></td>
+        </tr>`;
+      })
+      .join('');
+    const html = `<!doctype html>
+<html><head><meta charset="utf-8" /><title>XPYLORA Bookings Report</title>
+<style>
+  body { font-family: Arial, sans-serif; color: #0f172a; padding: 24px; }
+  .head { display: flex; justify-content: space-between; align-items: center; border-bottom: 3px solid #D3AF70; padding-bottom: 12px; margin-bottom: 16px; }
+  .head img { height: 46px; background: #0B1A30; padding: 6px 10px; border-radius: 8px; }
+  h1 { margin: 0; font-size: 18px; color: #0B1A30; }
+  .sum { display: flex; gap: 18px; margin-bottom: 14px; font-size: 12px; background: #f8fafc; padding: 10px 14px; border: 1px solid #e2e8f0; border-radius: 8px; }
+  table { width: 100%; border-collapse: collapse; font-size: 11px; }
+  th, td { border: 1px solid #cbd5e1; padding: 6px 8px; text-align: left; vertical-align: top; }
+  th { background: #f1f5f9; }
+  .num { text-align: right; white-space: nowrap; }
+  .mono { font-family: monospace; }
+</style></head>
+<body>
+  <div class="head">
+    <img src="${origin}/brand/logo-white.png" alt="XPYLORA" />
+    <div style="text-align:right;">
+      <h1>BOOKINGS &amp; PAYMENTS REPORT</h1>
+      <div style="font-size:11px;color:#475569;">Generated: ${esc(getColomboToday())} · Gampaha, Sri Lanka</div>
+    </div>
+  </div>
+  <div class="sum">
+    <span><strong>Total Bookings:</strong> ${studio.bookings.length}</span>
+    <span><strong>Total Value:</strong> LKR ${grandTotal.toLocaleString()}</span>
+    <span><strong>Collected:</strong> LKR ${grandPaid.toLocaleString()}</span>
+    <span><strong>Balance Due:</strong> LKR ${Math.max(0, grandTotal - grandPaid).toLocaleString()}</span>
+  </div>
+  <table>
+    <thead><tr><th>Ref</th><th>Client</th><th>Event / Package</th><th>Date</th><th>Status</th><th class="num">Total</th><th class="num">Paid</th><th class="num">Balance</th></tr></thead>
+    <tbody>${rowsHtml || '<tr><td colspan="8">No bookings found.</td></tr>'}</tbody>
+  </table>
+  <script>window.onload = function(){ setTimeout(function(){ window.print(); }, 250); };</script>
+</body></html>`;
+    const win = window.open('', '_blank', 'width=1024,height=720');
+    if (win) {
+      win.document.open();
+      win.document.write(html);
+      win.document.close();
+    }
+    studio.logActivity('Export PDF', `Generated PDF report for ${studio.bookings.length} booking(s)`, authEmail || 'Owner');
+  };
 
   const runTranslate = async (
     key: string,
@@ -506,6 +628,8 @@ export const AdminPage: React.FC = () => {
               ))}
             </div>
 
+            <AnalyticsPanel bookings={studio.bookings} />
+
             {/* Seasonal Monthly Effects Control */}
             <div className="editorial-card rounded-2xl p-6 space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -570,9 +694,24 @@ export const AdminPage: React.FC = () => {
           <div className="space-y-4">
             <div className="flex justify-between items-center">
               <h2 className="font-serif text-2xl text-ivory">Bookings & Inquiries</h2>
-              <button
-                type="button"
-                onClick={() =>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={exportBookingsPdf}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-gold-400/40 bg-gold-400/15 text-gold-300 text-xs font-semibold hover:bg-gold-400/25"
+                >
+                  <Printer className="w-3.5 h-3.5" /> Export PDF
+                </button>
+                <button
+                  type="button"
+                  onClick={exportBookingsCsv}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-white/20 bg-navy-900 text-ivory/85 text-xs font-medium hover:bg-white/10"
+                >
+                  <Download className="w-3.5 h-3.5" /> Export CSV
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
                   setEditingBooking({
                     id: '',
                     reference_code: generateReferenceCode(),
@@ -594,7 +733,8 @@ export const AdminPage: React.FC = () => {
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-gold-400 text-navy-950 text-xs font-semibold"
               >
                 <Plus className="w-4 h-4" /> Add Booking
-              </button>
+                </button>
+              </div>
             </div>
 
             {studio.bookings.length === 0 ? (
@@ -606,6 +746,7 @@ export const AdminPage: React.FC = () => {
                 {studio.bookings.map((b) => {
                   const paid = b.payments.reduce((s, p) => s + p.amount, 0);
                   const balance = Math.max(0, b.total_amount - paid);
+                  const cd = getCountdownBadge(b.event_date);
                   return (
                     <div key={b.id} className="editorial-card rounded-2xl p-5 flex flex-col md:flex-row justify-between gap-4">
                       <div className="space-y-1">
@@ -614,6 +755,12 @@ export const AdminPage: React.FC = () => {
                           <span className="px-2.5 py-0.5 rounded-full bg-gold-400/15 text-gold-300 text-[11px] uppercase font-semibold">
                             {b.status}
                           </span>
+                          {cd && (
+                            <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10px] font-semibold ${cd.cls}`}>
+                              <Clock className="w-2.5 h-2.5" />
+                              {cd.label}
+                            </span>
+                          )}
                         </div>
                         <p className="font-serif text-lg text-ivory">{b.client_name}</p>
                         <p className="text-xs text-mist">{b.event_type}{b.package_tier ? ` · ${b.package_tier}` : ''} · {b.event_date} · {b.location} · {b.phone}</p>
@@ -635,6 +782,20 @@ export const AdminPage: React.FC = () => {
                           title="Open WhatsApp Draft"
                         >
                           <MessageCircle className="w-4 h-4" />
+                        </a>
+                        <a
+                          href={buildWhatsAppUrl(
+                            b.phone,
+                            balance > 0
+                              ? `Hello ${b.client_name}! Friendly reminder from XPYLORA Production regarding your ${b.event_type} (${b.reference_code}) on ${b.event_date}. Pending balance is ${formatLKR(balance)}. Please let us know when convenient. Thank you!`
+                              : `Hello ${b.client_name}! Your XPYLORA Production event (${b.reference_code}) on ${b.event_date} at ${b.location} is coming up soon. We are excited to capture your moments!`
+                          )}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="p-2 rounded-lg bg-amber-500/15 text-amber-300 hover:bg-amber-500/25"
+                          title="One-Click Payment Reminder / Countdown WhatsApp"
+                        >
+                          <BellRing className="w-4 h-4" />
                         </a>
                         <button type="button" onClick={() => setEditingBooking(b)} className="p-2 rounded-lg bg-white/10 text-ivory hover:bg-white/20">
                           <Pencil className="w-4 h-4" />
@@ -1063,6 +1224,48 @@ export const AdminPage: React.FC = () => {
           </div>
         )}
 
+        {/* TAB: ACTIVITY LOG */}
+        {tab === 'activity' && (
+          <div className="space-y-4">
+            <div className="flex justify-between items-center">
+              <div>
+                <h2 className="font-serif text-2xl text-ivory">Activity Log</h2>
+                <p className="text-xs text-mist">Tracks recent admin actions, uploads, exports, and edits.</p>
+              </div>
+              {studio.activityLog.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => studio.clearActivityLog()}
+                  className="px-3.5 py-2 rounded-full border border-red-400/30 bg-red-500/10 text-red-300 text-xs font-medium hover:bg-red-500/20"
+                >
+                  Clear Log
+                </button>
+              )}
+            </div>
+            {studio.activityLog.length === 0 ? (
+              <div className="editorial-card rounded-2xl p-8 text-center text-sm text-mist">
+                No activity recorded yet. Edits, uploads, and exports will appear here automatically.
+              </div>
+            ) : (
+              <div className="editorial-card rounded-2xl divide-y divide-white/10 overflow-hidden">
+                {studio.activityLog.map((entry) => (
+                  <div key={entry.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                    <div className="space-y-0.5">
+                      <span className="inline-block px-2 py-0.5 rounded bg-gold-400/15 text-gold-300 font-semibold mr-2">
+                        {entry.action}
+                      </span>
+                      <span className="text-ivory/90">{entry.detail}</span>
+                    </div>
+                    <div className="text-mist shrink-0 font-mono text-[11px]">
+                      {entry.actor} · {new Date(entry.created_at).toLocaleString('en-GB', { timeZone: 'Asia/Colombo' })}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
         {/* TAB: TEAM ACCESS */}
         {tab === 'team' && (
           <div className="space-y-4">
@@ -1199,7 +1402,7 @@ export const AdminPage: React.FC = () => {
               </div>
             </div>
 
-            <SaveButton onClick={() => { studio.upsertBooking(editingBooking); setEditingBooking(null); }} />
+            <SaveButton onClick={() => { studio.upsertBooking(editingBooking); studio.logActivity('Save Booking', `${editingBooking.reference_code} — ${editingBooking.client_name}`, authEmail || 'Owner'); setEditingBooking(null); }} />
           </div>
         </Modal>
       )}
@@ -1290,13 +1493,21 @@ export const AdminPage: React.FC = () => {
                 ))}
               </select>
             </label>
-            <Input label="Image URL" value={editingPortfolio.image_url} onChange={(v) => setEditingPortfolio({ ...editingPortfolio, image_url: v })} />
+            <ImageUploadField
+              label="Portfolio Photo (Supabase Upload + Auto Compress)"
+              folder="portfolio"
+              maxLimitKB={500}
+              maxWidth={1400}
+              value={editingPortfolio.image_url}
+              onChange={(v) => setEditingPortfolio({ ...editingPortfolio, image_url: v })}
+              onUploaded={(info) => studio.logActivity('Upload Image', `Portfolio photo (${info.source})`, authEmail || 'Owner')}
+            />
             <Input label="Alt Text" value={editingPortfolio.alt_text} onChange={(v) => setEditingPortfolio({ ...editingPortfolio, alt_text: v })} />
             <label className="flex items-center gap-2 text-ivory">
               <input type="checkbox" checked={editingPortfolio.published} onChange={(e) => setEditingPortfolio({ ...editingPortfolio, published: e.target.checked })} className="accent-gold-400" />
               <span>Published publicly</span>
             </label>
-            <SaveButton onClick={() => { studio.upsertPortfolio(editingPortfolio); setEditingPortfolio(null); }} />
+            <SaveButton onClick={() => { studio.upsertPortfolio(editingPortfolio); studio.logActivity('Save Portfolio', editingPortfolio.title_en || 'Untitled', authEmail || 'Owner'); setEditingPortfolio(null); }} />
           </div>
         </Modal>
       )}
@@ -1365,7 +1576,7 @@ export const AdminPage: React.FC = () => {
               <input type="checkbox" checked={editingVideo.published} onChange={(e) => setEditingVideo({ ...editingVideo, published: e.target.checked })} className="accent-gold-400" />
               <span>Published publicly</span>
             </label>
-            <SaveButton onClick={() => { studio.upsertVideo(editingVideo); setEditingVideo(null); }} />
+            <SaveButton onClick={() => { studio.upsertVideo(editingVideo); studio.logActivity('Save Video', editingVideo.title || 'Untitled', authEmail || 'Owner'); setEditingVideo(null); }} />
           </div>
         </Modal>
       )}
@@ -1414,12 +1625,20 @@ export const AdminPage: React.FC = () => {
               <Input label="End Date" type="date" value={editingOffer.end_date || ''} onChange={(v) => setEditingOffer({ ...editingOffer, end_date: v })} />
             </div>
             <Input label="Highlight Badge" value={editingOffer.highlight_tag || ''} onChange={(v) => setEditingOffer({ ...editingOffer, highlight_tag: v })} />
-            <Input label="Image URL (Optional)" value={editingOffer.image_url || ''} onChange={(v) => setEditingOffer({ ...editingOffer, image_url: v })} />
+            <ImageUploadField
+              label="Offer Banner Image (Optional)"
+              folder="offers"
+              maxLimitKB={450}
+              maxWidth={1200}
+              value={editingOffer.image_url || ''}
+              onChange={(v) => setEditingOffer({ ...editingOffer, image_url: v })}
+              onUploaded={(info) => studio.logActivity('Upload Image', `Offer banner (${info.source})`, authEmail || 'Owner')}
+            />
             <label className="flex items-center gap-2 text-ivory">
               <input type="checkbox" checked={editingOffer.published} onChange={(e) => setEditingOffer({ ...editingOffer, published: e.target.checked })} className="accent-gold-400" />
               <span>Published publicly</span>
             </label>
-            <SaveButton onClick={() => { studio.upsertOffer(editingOffer); setEditingOffer(null); }} />
+            <SaveButton onClick={() => { studio.upsertOffer(editingOffer); studio.logActivity('Save Offer', editingOffer.title_en || editingOffer.title_si || 'Untitled', authEmail || 'Owner'); setEditingOffer(null); }} />
           </div>
         </Modal>
       )}
@@ -1469,12 +1688,20 @@ export const AdminPage: React.FC = () => {
               <Input label="Phone (Optional)" value={editingCrew.phone || ''} onChange={(v) => setEditingCrew({ ...editingCrew, phone: v })} />
               <Input label="Instagram Handle" value={editingCrew.instagram || ''} onChange={(v) => setEditingCrew({ ...editingCrew, instagram: v })} />
             </div>
-            <Input label="Photo URL" value={editingCrew.photo_url || ''} onChange={(v) => setEditingCrew({ ...editingCrew, photo_url: v })} />
+            <ImageUploadField
+              label="Crew Member Photo"
+              folder="crew"
+              maxLimitKB={400}
+              maxWidth={1000}
+              value={editingCrew.photo_url || ''}
+              onChange={(v) => setEditingCrew({ ...editingCrew, photo_url: v })}
+              onUploaded={(info) => studio.logActivity('Upload Image', `Crew photo (${info.source})`, authEmail || 'Owner')}
+            />
             <label className="flex items-center gap-2 text-ivory">
               <input type="checkbox" checked={editingCrew.published} onChange={(e) => setEditingCrew({ ...editingCrew, published: e.target.checked })} className="accent-gold-400" />
               <span>Visible publicly</span>
             </label>
-            <SaveButton onClick={() => { studio.upsertCrew(editingCrew); setEditingCrew(null); }} />
+            <SaveButton onClick={() => { studio.upsertCrew(editingCrew); studio.logActivity('Save Crew', editingCrew.name || 'Member', authEmail || 'Owner'); setEditingCrew(null); }} />
           </div>
         </Modal>
       )}
@@ -1526,7 +1753,7 @@ export const AdminPage: React.FC = () => {
             </div>
             <Input label="Discount (LKR)" type="number" value={String(editingQuote.discount)} onChange={(v) => setEditingQuote({ ...editingQuote, discount: Number(v) || 0 })} />
             <Input label="Terms / Notes" value={editingQuote.notes} onChange={(v) => setEditingQuote({ ...editingQuote, notes: v })} />
-            <SaveButton onClick={() => { studio.upsertQuote(editingQuote); setEditingQuote(null); }} />
+            <SaveButton onClick={() => { studio.upsertQuote(editingQuote); studio.logActivity('Save Quote', `${editingQuote.quote_number} — ${editingQuote.client_name}`, authEmail || 'Owner'); setEditingQuote(null); }} />
           </div>
         </Modal>
       )}
