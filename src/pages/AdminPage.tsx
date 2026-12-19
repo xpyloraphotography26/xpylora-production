@@ -20,6 +20,8 @@ import {
   AlertTriangle,
   LogOut,
   Download,
+  Languages,
+  Upload,
 } from 'lucide-react';
 import { useStudio } from '../lib/store';
 import {
@@ -49,6 +51,7 @@ import {
 } from '../lib/utils';
 import { supabase } from '../lib/supabase';
 import { SEASONAL_MONTH_LABELS } from '../components/SeasonalEffects';
+import { autoTranslateText, extractYouTubeThumbnail } from '../lib/translate';
 
 type TabKey =
   | 'dashboard'
@@ -103,6 +106,117 @@ export const AdminPage: React.FC = () => {
   const [editingTeam, setEditingTeam] = useState<TeamAccessEntry | null>(null);
   const [newPayment, setNewPayment] = useState({ amount: '', note: '' });
   const [rawSelectedText, setRawSelectedText] = useState('');
+  const [translatingKey, setTranslatingKey] = useState<string | null>(null);
+  const [translateError, setTranslateError] = useState<string>('');
+
+  const runTranslate = async (
+    key: string,
+    text: string,
+    from: 'en' | 'si',
+    to: 'en' | 'si',
+    onResult: (translated: string) => void
+  ) => {
+    if (!text.trim()) return;
+    setTranslateError('');
+    setTranslatingKey(key);
+    try {
+      const result = await autoTranslateText(text, from, to);
+      onResult(result);
+    } catch {
+      setTranslateError('Auto-translate failed. Check internet connection or type manually.');
+    } finally {
+      setTranslatingKey(null);
+    }
+  };
+
+  const handleVideoThumbUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !editingVideo) return;
+    if (!file.type.startsWith('image/')) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const maxW = 960;
+        const scale = Math.min(1, maxW / img.width);
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+          setEditingVideo((prev) => (prev ? { ...prev, thumbnail_url: dataUrl } : prev));
+        }
+      };
+      img.src = String(reader.result || '');
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const getUniqueSortedFiles = (album: ClientAlbum) =>
+    Array.from(new Set((album.selected_filenames || []).map((f) => f.trim()).filter(Boolean))).sort((a, b) =>
+      a.localeCompare(b)
+    );
+
+  const shareSelectedWhatsApp = (album: ClientAlbum) => {
+    const files = getUniqueSortedFiles(album);
+    const msg = [
+      `XPYLORA PRODUCTION — Selected Album Photos`,
+      `Album: ${album.title} (${album.slug})`,
+      `Client: ${album.client_name}`,
+      `Unique Photos: ${files.length}`,
+      ``,
+      files.length > 0 ? files.join('\n') : '(No files selected yet)',
+    ].join('\n');
+    window.open(buildWhatsAppUrl(WHATSAPP_MAIN, msg), '_blank', 'noopener,noreferrer');
+  };
+
+  const printSelectedPdf = (album: ClientAlbum) => {
+    const files = getUniqueSortedFiles(album);
+    const esc = (s: string) =>
+      String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const origin = window.location.origin;
+    const rows =
+      files.length > 0
+        ? files.map((f, i) => `<tr><td>${i + 1}</td><td class="mono">${esc(f)}</td></tr>`).join('')
+        : `<tr><td colspan="2">No files selected yet.</td></tr>`;
+    const html = `<!doctype html>
+<html><head><meta charset="utf-8" /><title>${esc(album.slug)} Selected Photos</title>
+<style>
+  body { font-family: Arial, sans-serif; color: #0f172a; padding: 30px; }
+  .head { display: flex; justify-content: space-between; align-items: center; border-bottom: 3px solid #D3AF70; padding-bottom: 14px; margin-bottom: 18px; }
+  .head img { height: 48px; background: #0B1A30; padding: 6px 10px; border-radius: 8px; }
+  h1 { margin: 0; font-size: 18px; color: #0B1A30; }
+  .meta { font-size: 12px; color: #475569; margin-bottom: 14px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th, td { border: 1px solid #cbd5e1; padding: 6px 10px; text-align: left; }
+  th { background: #f1f5f9; }
+  .mono { font-family: monospace; }
+</style></head>
+<body>
+  <div class="head">
+    <img src="${origin}/brand/logo-white.png" alt="XPYLORA" />
+    <div style="text-align:right;">
+      <h1>SELECTED PRINT PHOTOS</h1>
+      <div style="font-size:11px;color:#475569;">${esc(album.slug)} · ${esc(getColomboToday())}</div>
+    </div>
+  </div>
+  <div class="meta">
+    <strong>Album:</strong> ${esc(album.title)} &nbsp;|&nbsp;
+    <strong>Client:</strong> ${esc(album.client_name)} &nbsp;|&nbsp;
+    <strong>Total Unique Files:</strong> ${files.length}
+  </div>
+  <table><thead><tr><th style="width:52px;">#</th><th>Filename (No Duplicates)</th></tr></thead><tbody>${rows}</tbody></table>
+  <script>window.onload = function(){ setTimeout(function(){ window.print(); }, 250); };</script>
+</body></html>`;
+    const win = window.open('', '_blank', 'width=850,height=700');
+    if (win) {
+      win.document.open();
+      win.document.write(html);
+      win.document.close();
+    }
+  };
 
   const downloadSelectedTxt = (album: ClientAlbum) => {
     const uniqueSorted = Array.from(
@@ -545,7 +659,7 @@ export const AdminPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() =>
-                  setEditingSlot({ id: '', event_date: getColomboToday(), slot: 'full_day', status: 'booked', private_note: '' })
+                  setEditingSlot({ id: '', event_date: getColomboToday(), slot: 'full_day', start_time: '08:00', end_time: '20:00', status: 'booked', private_note: '' })
                 }
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-gold-400 text-navy-950 text-xs font-semibold"
               >
@@ -559,7 +673,7 @@ export const AdminPage: React.FC = () => {
                 studio.availability.map((s) => (
                   <div key={s.id} className="editorial-card rounded-xl p-4 flex items-center justify-between gap-4">
                     <div>
-                      <p className="font-medium text-ivory">{s.event_date} · <span className="text-gold-300 uppercase text-xs">{s.slot}</span></p>
+                      <p className="font-medium text-ivory">{s.event_date} · <span className="text-gold-300 uppercase text-xs">{s.slot}</span>{s.start_time || s.end_time ? <span className="text-xs text-ivory/75 ml-2">({s.start_time || '--:--'} – {s.end_time || '--:--'})</span> : null}</p>
                       <p className="text-xs text-mist">Status: {s.status} {s.private_note ? `· Note: ${s.private_note}` : ''}</p>
                     </div>
                     <div className="flex gap-2">
@@ -908,6 +1022,22 @@ export const AdminPage: React.FC = () => {
                     <div className="flex gap-2">
                       <button
                         type="button"
+                        onClick={() => shareSelectedWhatsApp(a)}
+                        className="p-2 rounded-lg bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25"
+                        title="Send Selected List via WhatsApp"
+                      >
+                        <MessageCircle className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => printSelectedPdf(a)}
+                        className="p-2 rounded-lg bg-sky-500/15 text-sky-300 hover:bg-sky-500/25"
+                        title="Print / Save Selected List as PDF"
+                      >
+                        <Printer className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
                         onClick={() => downloadSelectedTxt(a)}
                         className="p-2 rounded-lg bg-gold-400/20 text-gold-300 hover:bg-gold-400/30"
                         title="Download Selected Filenames (.txt, no duplicates)"
@@ -1079,13 +1209,43 @@ export const AdminPage: React.FC = () => {
           <div className="space-y-3 text-xs">
             <Input label="Date (Asia/Colombo)" type="date" value={editingSlot.event_date} onChange={(v) => setEditingSlot({ ...editingSlot, event_date: v })} />
             <label className="block">
-              <span className="text-gold-300 block mb-1">Slot</span>
-              <select value={editingSlot.slot} onChange={(e) => setEditingSlot({ ...editingSlot, slot: e.target.value as SlotType })} className="w-full rounded-lg bg-navy-950 border border-white/15 px-3 py-2 text-ivory">
+              <span className="text-gold-300 block mb-1">Slot Preset</span>
+              <select
+                value={editingSlot.slot}
+                onChange={(e) => {
+                  const val = e.target.value as SlotType;
+                  const preset =
+                    val === 'morning'
+                      ? { start_time: '08:00', end_time: '13:00' }
+                      : val === 'evening'
+                      ? { start_time: '14:00', end_time: '20:00' }
+                      : val === 'full_day'
+                      ? { start_time: '08:00', end_time: '22:00' }
+                      : {};
+                  setEditingSlot({ ...editingSlot, slot: val, ...preset });
+                }}
+                className="w-full rounded-lg bg-navy-950 border border-white/15 px-3 py-2 text-ivory"
+              >
                 <option value="morning">Morning (08:00–13:00)</option>
                 <option value="evening">Evening (14:00–20:00)</option>
                 <option value="full_day">Full Day</option>
+                <option value="custom">Custom Time (Start – End)</option>
               </select>
             </label>
+            <div className="grid grid-cols-2 gap-3">
+              <Input
+                label="Start Time (Clock)"
+                type="time"
+                value={editingSlot.start_time || ''}
+                onChange={(v) => setEditingSlot({ ...editingSlot, start_time: v, slot: 'custom' })}
+              />
+              <Input
+                label="End Time (Clock)"
+                type="time"
+                value={editingSlot.end_time || ''}
+                onChange={(v) => setEditingSlot({ ...editingSlot, end_time: v, slot: 'custom' })}
+              />
+            </div>
             <label className="block">
               <span className="text-gold-300 block mb-1">Status</span>
               <select value={editingSlot.status} onChange={(e) => setEditingSlot({ ...editingSlot, status: e.target.value as SlotStatus })} className="w-full rounded-lg bg-navy-950 border border-white/15 px-3 py-2 text-ivory">
@@ -1102,8 +1262,24 @@ export const AdminPage: React.FC = () => {
       )}
 
       {editingPortfolio && (
-        <Modal title="Portfolio Item" onClose={() => setEditingPortfolio(null)}>
+        <Modal title="Portfolio Item" onClose={() => { setTranslateError(''); setEditingPortfolio(null); }}>
           <div className="space-y-3 text-xs">
+            <TranslateRow
+              busy={translatingKey === 'pf_en'}
+              label="EN → සිංහල"
+              onClick={() =>
+                runTranslate('pf_en', editingPortfolio.title_en, 'en', 'si', (res) =>
+                  setEditingPortfolio({ ...editingPortfolio, title_si: res })
+                )
+              }
+              busyReverse={translatingKey === 'pf_si'}
+              onReverse={() =>
+                runTranslate('pf_si', editingPortfolio.title_si, 'si', 'en', (res) =>
+                  setEditingPortfolio({ ...editingPortfolio, title_en: res })
+                )
+              }
+              error={translateError}
+            />
             <Input label="Title (English)" value={editingPortfolio.title_en} onChange={(v) => setEditingPortfolio({ ...editingPortfolio, title_en: v })} />
             <Input label="Title (Sinhala)" value={editingPortfolio.title_si} onChange={(v) => setEditingPortfolio({ ...editingPortfolio, title_si: v })} />
             <label className="block">
@@ -1138,8 +1314,52 @@ export const AdminPage: React.FC = () => {
                 <option value="instagram">Instagram</option>
               </select>
             </label>
-            <Input label="HTTPS URL" value={editingVideo.url} onChange={(v) => setEditingVideo({ ...editingVideo, url: v })} />
-            <Input label="Thumbnail URL (Optional)" value={editingVideo.thumbnail_url} onChange={(v) => setEditingVideo({ ...editingVideo, thumbnail_url: v })} />
+            <Input
+              label="HTTPS URL"
+              value={editingVideo.url}
+              onChange={(v) => {
+                const autoThumb = extractYouTubeThumbnail(v);
+                setEditingVideo({
+                  ...editingVideo,
+                  url: v,
+                  thumbnail_url: autoThumb && !editingVideo.thumbnail_url ? autoThumb : editingVideo.thumbnail_url,
+                });
+              }}
+            />
+            <div className="space-y-2 p-3 rounded-xl bg-navy-950/60 border border-gold-400/25">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-gold-300 font-medium">Thumbnail Image</span>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const yt = extractYouTubeThumbnail(editingVideo.url);
+                      if (yt) setEditingVideo({ ...editingVideo, thumbnail_url: yt });
+                    }}
+                    className="px-2.5 py-1 rounded-full bg-red-500/15 border border-red-400/30 text-red-300 text-[11px] hover:bg-red-500/25"
+                  >
+                    Auto YouTube
+                  </button>
+                  <label className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-gold-400/20 border border-gold-400/40 text-gold-300 text-[11px] cursor-pointer hover:bg-gold-400/30">
+                    <Upload className="w-3 h-3" />
+                    <span>Upload Image</span>
+                    <input type="file" accept="image/*" onChange={handleVideoThumbUpload} className="hidden" />
+                  </label>
+                </div>
+              </div>
+              {editingVideo.thumbnail_url && (
+                <img
+                  src={editingVideo.thumbnail_url}
+                  alt="Thumbnail preview"
+                  className="w-full h-36 object-cover rounded-lg border border-white/10"
+                />
+              )}
+              <Input
+                label="Or paste Thumbnail URL"
+                value={editingVideo.thumbnail_url}
+                onChange={(v) => setEditingVideo({ ...editingVideo, thumbnail_url: v })}
+              />
+            </div>
             <Input label="Category" value={editingVideo.category} onChange={(v) => setEditingVideo({ ...editingVideo, category: v })} />
             <label className="flex items-center gap-2 text-ivory">
               <input type="checkbox" checked={editingVideo.published} onChange={(e) => setEditingVideo({ ...editingVideo, published: e.target.checked })} className="accent-gold-400" />
@@ -1151,10 +1371,42 @@ export const AdminPage: React.FC = () => {
       )}
 
       {editingOffer && (
-        <Modal title="Offer / Announcement" onClose={() => setEditingOffer(null)}>
+        <Modal title="Offer / Announcement" onClose={() => { setTranslateError(''); setEditingOffer(null); }}>
           <div className="space-y-3 text-xs">
+            <TranslateRow
+              busy={translatingKey === 'of_title_en'}
+              label="Translate Title EN → SI"
+              onClick={() =>
+                runTranslate('of_title_en', editingOffer.title_en, 'en', 'si', (res) =>
+                  setEditingOffer({ ...editingOffer, title_si: res })
+                )
+              }
+              busyReverse={translatingKey === 'of_title_si'}
+              onReverse={() =>
+                runTranslate('of_title_si', editingOffer.title_si, 'si', 'en', (res) =>
+                  setEditingOffer({ ...editingOffer, title_en: res })
+                )
+              }
+              error={translateError}
+            />
             <Input label="Title (English)" value={editingOffer.title_en} onChange={(v) => setEditingOffer({ ...editingOffer, title_en: v })} />
             <Input label="Title (Sinhala)" value={editingOffer.title_si} onChange={(v) => setEditingOffer({ ...editingOffer, title_si: v })} />
+            <TranslateRow
+              busy={translatingKey === 'of_desc_en'}
+              label="Translate Desc EN → SI"
+              onClick={() =>
+                runTranslate('of_desc_en', editingOffer.description_en, 'en', 'si', (res) =>
+                  setEditingOffer({ ...editingOffer, description_si: res })
+                )
+              }
+              busyReverse={translatingKey === 'of_desc_si'}
+              onReverse={() =>
+                runTranslate('of_desc_si', editingOffer.description_si, 'si', 'en', (res) =>
+                  setEditingOffer({ ...editingOffer, description_en: res })
+                )
+              }
+              error=""
+            />
             <Input label="Description (English)" value={editingOffer.description_en} onChange={(v) => setEditingOffer({ ...editingOffer, description_en: v })} />
             <Input label="Description (Sinhala)" value={editingOffer.description_si} onChange={(v) => setEditingOffer({ ...editingOffer, description_si: v })} />
             <div className="grid grid-cols-2 gap-3">
@@ -1173,12 +1425,44 @@ export const AdminPage: React.FC = () => {
       )}
 
       {editingCrew && (
-        <Modal title="Crew Member" onClose={() => setEditingCrew(null)}>
+        <Modal title="Crew Member" onClose={() => { setTranslateError(''); setEditingCrew(null); }}>
           <div className="space-y-3 text-xs">
             <Input label="Name" value={editingCrew.name} onChange={(v) => setEditingCrew({ ...editingCrew, name: v })} />
+            <TranslateRow
+              busy={translatingKey === 'cr_t_en'}
+              label="Title EN → SI"
+              onClick={() =>
+                runTranslate('cr_t_en', editingCrew.title_en, 'en', 'si', (res) =>
+                  setEditingCrew({ ...editingCrew, title_si: res })
+                )
+              }
+              busyReverse={translatingKey === 'cr_t_si'}
+              onReverse={() =>
+                runTranslate('cr_t_si', editingCrew.title_si, 'si', 'en', (res) =>
+                  setEditingCrew({ ...editingCrew, title_en: res })
+                )
+              }
+              error={translateError}
+            />
             <Input label="Title (English)" value={editingCrew.title_en} onChange={(v) => setEditingCrew({ ...editingCrew, title_en: v })} />
             <Input label="Title (Sinhala)" value={editingCrew.title_si} onChange={(v) => setEditingCrew({ ...editingCrew, title_si: v })} />
             <Input label="Roles (comma-separated)" value={editingCrew.roles.join(', ')} onChange={(v) => setEditingCrew({ ...editingCrew, roles: v.split(',').map((s) => s.trim()).filter(Boolean) })} />
+            <TranslateRow
+              busy={translatingKey === 'cr_b_en'}
+              label="Bio EN → SI"
+              onClick={() =>
+                runTranslate('cr_b_en', editingCrew.bio_en, 'en', 'si', (res) =>
+                  setEditingCrew({ ...editingCrew, bio_si: res })
+                )
+              }
+              busyReverse={translatingKey === 'cr_b_si'}
+              onReverse={() =>
+                runTranslate('cr_b_si', editingCrew.bio_si, 'si', 'en', (res) =>
+                  setEditingCrew({ ...editingCrew, bio_en: res })
+                )
+              }
+              error=""
+            />
             <Input label="Bio (English)" value={editingCrew.bio_en} onChange={(v) => setEditingCrew({ ...editingCrew, bio_en: v })} />
             <Input label="Bio (Sinhala)" value={editingCrew.bio_si} onChange={(v) => setEditingCrew({ ...editingCrew, bio_si: v })} />
             <div className="grid grid-cols-2 gap-3">
@@ -1358,4 +1642,37 @@ const SaveButton: React.FC<{ onClick: () => void }> = ({ onClick }) => (
   >
     Save Changes
   </button>
+);
+
+const TranslateRow: React.FC<{
+  busy: boolean;
+  busyReverse: boolean;
+  label: string;
+  onClick: () => void;
+  onReverse: () => void;
+  error: string;
+}> = ({ busy, busyReverse, label, onClick, onReverse, error }) => (
+  <div className="space-y-1">
+    <div className="flex flex-wrap items-center gap-2">
+      <button
+        type="button"
+        disabled={busy}
+        onClick={onClick}
+        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-gold-400/15 border border-gold-400/35 text-gold-300 text-[11px] hover:bg-gold-400/25 disabled:opacity-60"
+      >
+        <Languages className="w-3 h-3" />
+        <span>{busy ? 'Translating...' : label}</span>
+      </button>
+      <button
+        type="button"
+        disabled={busyReverse}
+        onClick={onReverse}
+        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/10 border border-white/15 text-ivory/85 text-[11px] hover:bg-white/15 disabled:opacity-60"
+      >
+        <Languages className="w-3 h-3" />
+        <span>{busyReverse ? 'Translating...' : 'සිංහල → EN'}</span>
+      </button>
+    </div>
+    {error && <p className="text-[11px] text-red-300">{error}</p>}
+  </div>
 );
