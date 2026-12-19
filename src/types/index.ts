@@ -24,6 +24,7 @@ export interface PortfolioItem {
   title_en: string;
   title_si: string;
   category: PortfolioCategory;
+  custom_category?: string;
   image_url: string;
   alt_text: string;
   sort_order: number;
@@ -67,6 +68,8 @@ export interface CrewMember {
   photo_url?: string;
   phone?: string;
   instagram?: string;
+  facebook?: string;
+  tiktok?: string;
   sort_order: number;
   published: boolean;
 }
@@ -79,6 +82,7 @@ export interface ReviewItem {
   comment: string;
   source: 'invite' | 'manual';
   approved: boolean;
+  verified?: boolean;
   created_at: string;
 }
 
@@ -147,6 +151,7 @@ export interface QuoteItem {
   coverage_hours: string;
   version: number;
   status: 'draft' | 'issued' | 'confirmed';
+  doc_type?: 'quotation' | 'invoice';
   valid_until: string;
   lines: QuoteLine[];
   discount: number;
@@ -187,4 +192,29 @@ export interface ActivityLogEntry {
   detail: string;
   actor: string;
   created_at: string;
+}
+
+export interface WatermarkSettings {
+  enabled: boolean;
+  size_pct: number; // 10 - 60
+  opacity: number; // 0.1 - 1.0
+  position: 'right_top' | 'bottom_right' | 'center' | 'custom';
+  x_pct: number; // 0 - 100
+  y_pct: number; // 0 - 100
+}
+
+export interface AnnouncementBarSettings {
+  enabled: boolean;
+  text_en: string;
+  text_si: string;
+  link_url?: string;
+}
+
+export interface EquipmentItem {
+  id: string;
+  name: string;
+  category: 'Camera' | 'Lens' | 'Drone' | 'Lighting' | 'Live / OBS' | 'Audio' | 'Other';
+  quantity: number;
+  assigned_to?: string;
+  ready: boolean;
 }
