@@ -82,13 +82,15 @@ export interface ReviewItem {
   created_at: string;
 }
 
-export type SlotType = 'morning' | 'evening' | 'full_day';
+export type SlotType = 'morning' | 'evening' | 'full_day' | 'custom';
 export type SlotStatus = 'available' | 'booked' | 'tentative' | 'unavailable';
 
 export interface AvailabilitySlot {
   id: string;
   event_date: string; // YYYY-MM-DD (Asia/Colombo)
   slot: SlotType;
+  start_time?: string; // HH:MM (manual clock selection)
+  end_time?: string; // HH:MM (manual clock selection)
   status: SlotStatus;
   private_note?: string;
 }
