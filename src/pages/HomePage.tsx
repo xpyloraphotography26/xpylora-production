@@ -438,7 +438,7 @@ ${esc(snapshot.notes)}</div>` : ''}
   return (
     <main className="bg-navy-900 text-ivory overflow-x-hidden">
       {/* FULL-BLEED CINEMATIC HERO CAROUSEL */}
-      <section className="relative min-h-[92vh] flex items-center pt-24 pb-16 overflow-hidden img-shield">
+      <section className="relative min-h-[82svh] sm:min-h-[92vh] flex items-center pt-24 pb-14 sm:pb-16 overflow-hidden img-shield">
         {HERO_SLIDES.map((slide, idx) => (
           <div
             key={slide.src}
@@ -449,11 +449,17 @@ ${esc(snapshot.notes)}</div>` : ''}
             <img
               src={slide.src}
               alt={slide.alt}
+              width={1600}
+              height={900}
+              loading={idx === 0 ? 'eager' : 'lazy'}
+              decoding="async"
+              fetchPriority={idx === 0 ? 'high' : 'low'}
               draggable={false}
               onContextMenu={(e) => e.preventDefault()}
               className="w-full h-full object-cover object-center protected-photo"
             />
-            <div className="absolute inset-0 bg-gradient-to-r from-navy-950/95 via-navy-950/70 to-navy-950/20" />
+            <div className="absolute inset-0 bg-navy-950/60 sm:bg-transparent" />
+            <div className="absolute inset-0 bg-gradient-to-r from-navy-950/95 via-navy-950/75 to-navy-950/25" />
             <div className="absolute inset-0 bg-gradient-to-t from-navy-900 via-transparent to-navy-950/55" />
           </div>
         ))}
@@ -519,7 +525,7 @@ ${esc(snapshot.notes)}</div>` : ''}
                 <button
                   type="button"
                   onClick={() => setHeroIdx((heroIdx - 1 + HERO_SLIDES.length) % HERO_SLIDES.length)}
-                  className="w-9 h-9 rounded-full border border-white/25 bg-navy-950/50 hover:border-gold-400 flex items-center justify-center text-ivory transition-colors"
+                  className="w-11 h-11 rounded-full border border-white/25 bg-navy-950/60 hover:border-gold-400 flex items-center justify-center text-ivory transition-colors"
                   aria-label="Previous slide"
                 >
                   <ChevronLeft className="w-4 h-4" />
@@ -527,7 +533,7 @@ ${esc(snapshot.notes)}</div>` : ''}
                 <button
                   type="button"
                   onClick={() => setHeroIdx((heroIdx + 1) % HERO_SLIDES.length)}
-                  className="w-9 h-9 rounded-full border border-white/25 bg-navy-950/50 hover:border-gold-400 flex items-center justify-center text-ivory transition-colors"
+                  className="w-11 h-11 rounded-full border border-white/25 bg-navy-950/60 hover:border-gold-400 flex items-center justify-center text-ivory transition-colors"
                   aria-label="Next slide"
                 >
                   <ChevronRight className="w-4 h-4" />
@@ -1088,7 +1094,7 @@ ${esc(snapshot.notes)}</div>` : ''}
                     <input
                       type="tel"
                       required
-                      placeholder="0706888055" maxLength={10} inputMode="numeric"
+                      placeholder="0706888055" maxLength={10} inputMode="numeric" aria-label="Contact Number"
                       value={form.phone}
                       onChange={(e) => setForm({ ...form, phone: sanitizeSriLankanPhoneInput(e.target.value) })}
                       className="w-full rounded-xl bg-navy-950/80 border border-white/15 px-4 py-3 text-sm text-ivory focus:border-gold-400 focus:outline-none"
@@ -1103,6 +1109,7 @@ ${esc(snapshot.notes)}</div>` : ''}
                     </label>
                     <input
                       type="email"
+                      aria-label="Email Address"
                       value={form.email}
                       onChange={(e) => setForm({ ...form, email: e.target.value })}
                       className="w-full rounded-xl bg-navy-950/80 border border-white/15 px-4 py-3 text-sm text-ivory focus:border-gold-400 focus:outline-none"
@@ -1113,6 +1120,7 @@ ${esc(snapshot.notes)}</div>` : ''}
                       {text.inquiry.eventType} *
                     </label>
                     <select
+                      aria-label="Event Type"
                       value={form.eventType}
                       onChange={(e) => setForm({ ...form, eventType: e.target.value })}
                       className="w-full rounded-xl bg-navy-950/80 border border-white/15 px-4 py-3 text-sm text-ivory focus:border-gold-400 focus:outline-none"
@@ -1174,6 +1182,7 @@ ${esc(snapshot.notes)}</div>` : ''}
                     </label>
                     <input
                       type="date"
+                      aria-label="Event Date"
                       required
                       min={minEventDate}
                       value={form.eventDate}
@@ -1192,6 +1201,7 @@ ${esc(snapshot.notes)}</div>` : ''}
                     </label>
                     <input
                       type="time"
+                      aria-label="Estimated Start Time"
                       value={form.startTime}
                       onChange={(e) => setForm({ ...form, startTime: e.target.value })}
                       className="w-full rounded-xl bg-navy-950/80 border border-white/15 px-4 py-3 text-sm text-ivory focus:border-gold-400 focus:outline-none"
@@ -1205,7 +1215,7 @@ ${esc(snapshot.notes)}</div>` : ''}
                       type="text"
                       value={form.duration}
                       onChange={(e) => setForm({ ...form, duration: e.target.value })}
-                      placeholder="e.g. 6 hours / Full Day"
+                      placeholder="e.g. 6 hours / Full Day" aria-label="Estimated Duration"
                       className="w-full rounded-xl bg-navy-950/80 border border-white/15 px-4 py-3 text-sm text-ivory focus:border-gold-400 focus:outline-none"
                     />
                   </div>
@@ -1221,7 +1231,7 @@ ${esc(snapshot.notes)}</div>` : ''}
                       required
                       value={form.location}
                       onChange={(e) => setForm({ ...form, location: e.target.value })}
-                      placeholder="e.g. Gampaha, Colombo, Kandy"
+                      placeholder="e.g. Gampaha, Colombo, Kandy" aria-label="Event Location"
                       className="w-full rounded-xl bg-navy-950/80 border border-white/15 px-4 py-3 text-sm text-ivory focus:border-gold-400 focus:outline-none"
                     />
                   </div>
@@ -1233,7 +1243,7 @@ ${esc(snapshot.notes)}</div>` : ''}
                       type="text"
                       value={form.guests}
                       onChange={(e) => setForm({ ...form, guests: e.target.value })}
-                      placeholder="e.g. 150"
+                      placeholder="e.g. 150" aria-label="Estimated Guest Count"
                       className="w-full rounded-xl bg-navy-950/80 border border-white/15 px-4 py-3 text-sm text-ivory focus:border-gold-400 focus:outline-none"
                     />
                   </div>
@@ -1269,6 +1279,7 @@ ${esc(snapshot.notes)}</div>` : ''}
                     {text.inquiry.notes}
                   </label>
                   <textarea
+                    aria-label="Additional Notes"
                     rows={3}
                     value={form.notes}
                     onChange={(e) => setForm({ ...form, notes: e.target.value })}
