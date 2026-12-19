@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
 import { StudioProvider } from './lib/store';
 import { Header } from './components/Header';
 import { Footer } from './components/Footer';
+import { SeasonalEffects } from './components/SeasonalEffects';
 import { HomePage } from './pages/HomePage';
 import { AlbumsPage } from './pages/AlbumsPage';
 import { AdminPage } from './pages/AdminPage';
@@ -42,6 +43,7 @@ export function App() {
     <StudioProvider>
       <BrowserRouter>
         <ScrollToTop />
+        <SeasonalEffects />
         <div className="min-h-screen flex flex-col bg-navy-900 text-ivory">
           <Header />
           <div className="flex-1">
