@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import {
+  ActivityLogEntry,
   AvailabilitySlot,
   BookingItem,
   ClientAlbum,
@@ -44,6 +45,7 @@ interface StudioState {
   quotes: QuoteItem[];
   albums: ClientAlbum[];
   teamAccess: TeamAccessEntry[];
+  activityLog: ActivityLogEntry[];
 
   // CRUD helpers
   upsertPortfolio: (item: PortfolioItem) => void;
@@ -75,6 +77,8 @@ interface StudioState {
 
   upsertTeamAccess: (item: TeamAccessEntry) => void;
   deleteTeamAccess: (id: string) => void;
+  logActivity: (action: string, detail: string, actor?: string) => void;
+  clearActivityLog: () => void;
 }
 
 const DEFAULT_TEAM: TeamAccessEntry[] = [
@@ -120,6 +124,7 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [quotes, setQuotes] = useState<QuoteItem[]>(saved?.quotes ?? []);
   const [albums, setAlbums] = useState<ClientAlbum[]>(saved?.albums ?? []);
   const [teamAccess, setTeamAccess] = useState<TeamAccessEntry[]>(saved?.teamAccess ?? DEFAULT_TEAM);
+  const [activityLog, setActivityLog] = useState<ActivityLogEntry[]>(saved?.activityLog ?? []);
 
   useEffect(() => {
     try {
@@ -138,12 +143,14 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           quotes,
           albums,
           teamAccess,
+        activityLog,
+          activityLog,
         })
       );
     } catch {
       // Ignore storage quota errors in restricted browsers
     }
-  }, [lang, seasonal, portfolio, videos, offers, crew, reviews, availability, bookings, quotes, albums, teamAccess]);
+  }, [lang, seasonal, portfolio, videos, offers, crew, reviews, availability, bookings, quotes, albums, teamAccess, activityLog]);
 
   const upsert = <T extends { id: string }>(
     setter: React.Dispatch<React.SetStateAction<T[]>>,
@@ -183,6 +190,7 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         quotes,
         albums,
         teamAccess,
+        activityLog,
         upsertPortfolio: (item) => upsert(setPortfolio, item),
         deletePortfolio: (id) => remove(setPortfolio, id),
         upsertVideo: (item) => upsert(setVideos, item),
@@ -206,6 +214,17 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           // Owner account cannot be accidentally removed
           setTeamAccess((prev) => prev.filter((t) => t.id !== id || t.role === 'owner'));
         },
+        logActivity: (action, detail, actor = 'Admin Studio') => {
+          const entry: ActivityLogEntry = {
+            id: makeId('log'),
+            action,
+            detail,
+            actor,
+            created_at: new Date().toISOString(),
+          };
+          setActivityLog((prev) => [entry, ...prev].slice(0, 150));
+        },
+        clearActivityLog: () => setActivityLog([]),
       }}
     >
       {children}
