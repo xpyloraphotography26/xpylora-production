@@ -1,10 +1,12 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Camera,
   Film,
   Plane,
   Radio,
   ArrowRight,
+  ChevronLeft,
+  ChevronRight,
   MessageCircle,
   Download,
   ChevronDown,
@@ -27,6 +29,7 @@ import {
   buildWhatsAppUrl,
   formatDisplayDate,
   generateReferenceCode,
+  getColomboPlusDays,
   isOfferActive,
   isSafeHttpsUrl,
   isValidSriLankanPhone,
@@ -41,6 +44,21 @@ const SERVICE_ICONS = {
   drone: Plane,
   live: Radio,
 };
+
+const SERVICE_IMAGES: Record<string, string> = {
+  photography: '/portfolio/bts-photo.jpg',
+  cinematography: '/portfolio/bts-video.jpg',
+  drone: '/portfolio/drone-aerial.jpg',
+  live: '/services/live-production.jpg',
+};
+
+const HERO_SLIDES = [
+  { src: '/hero/banner-main.jpg', alt: 'XPYLORA Production official showcase banner', pos: 'object-center' },
+  { src: '/portfolio/s7.jpg', alt: 'Traditional Sri Lankan wedding couple portrait', pos: 'object-top' },
+  { src: '/portfolio/cultural-fire.jpg', alt: 'Cultural perahera fire performance coverage', pos: 'object-center' },
+  { src: '/portfolio/religious-katina.jpg', alt: 'Religious Katina ceremony coverage', pos: 'object-center' },
+  { src: '/portfolio/drone-aerial.jpg', alt: 'Aerial drone cinematography', pos: 'object-center' },
+];
 
 const FILTER_CATEGORIES: Array<'all' | PortfolioCategory> = [
   'all',
@@ -78,6 +96,15 @@ export const HomePage: React.FC = () => {
     useStudio();
   const text = t(lang);
 
+  // Full-bleed Hero carousel
+  const [heroIdx, setHeroIdx] = useState(0);
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setHeroIdx((prev) => (prev + 1) % HERO_SLIDES.length);
+    }, 6500);
+    return () => window.clearInterval(timer);
+  }, []);
+
   // Portfolio filtering & lightbox
   const [activeCategory, setActiveCategory] = useState<'all' | PortfolioCategory>('all');
   const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
@@ -109,6 +136,8 @@ export const HomePage: React.FC = () => {
     [availability]
   );
 
+  const minEventDate = useMemo(() => getColomboPlusDays(2), []);
+
   // FAQ state
   const [openFaq, setOpenFaq] = useState<number | null>(0);
 
@@ -118,6 +147,7 @@ export const HomePage: React.FC = () => {
     phone: '',
     email: '',
     eventType: 'Wedding Day',
+    otherEventType: '',
     eventDate: '',
     startTime: '',
     duration: 'Full Day',
@@ -164,7 +194,27 @@ export const HomePage: React.FC = () => {
     e.preventDefault();
     setFormError('');
     if (!form.name.trim() || !form.location.trim() || !form.eventDate) {
-      setFormError(lang === 'si' ? 'කරුණාකර නම, දිනය සහ ස්ථානය සම්පූර්ණ කරන්න.' : 'Please fill in your name, event date, and location.');
+      setFormError(
+        lang === 'si'
+          ? 'කරුණාකර නම, දිනය සහ ස්ථානය සම්පූර්ණ කරන්න.'
+          : 'Please fill in your name, event date, and location.'
+      );
+      return;
+    }
+    if (form.eventType === 'Other Event' && !form.otherEventType.trim()) {
+      setFormError(
+        lang === 'si'
+          ? 'කරුණාකර "Other Event" වර්ගය අනිවාර්යයෙන්ම ටයිප් කරන්න.'
+          : 'Please specify your event type in the "Other Event" field.'
+      );
+      return;
+    }
+    if (form.eventDate < minEventDate) {
+      setFormError(
+        lang === 'si'
+          ? `කරුණාකර අවම වශයෙන් දින 2කට පෙර දැනුම් දෙන්න. (${minEventDate} හෝ ඊට පසු දිනයක් තෝරන්න.)`
+          : `Bookings require at least 2 days advance notice. Please select ${minEventDate} or later.`
+      );
       return;
     }
     if (!isValidSriLankanPhone(form.phone)) {
@@ -176,6 +226,9 @@ export const HomePage: React.FC = () => {
       return;
     }
 
+    const finalEventType =
+      form.eventType === 'Other Event' ? `Other: ${form.otherEventType.trim()}` : form.eventType;
+
     setSubmitting(true);
     try {
       const refCode = generateReferenceCode();
@@ -185,7 +238,7 @@ export const HomePage: React.FC = () => {
         client_name: form.name.trim(),
         phone: form.phone.trim(),
         email: form.email.trim() || undefined,
-        event_type: form.eventType,
+        event_type: finalEventType,
         event_date: form.eventDate,
         start_time: form.startTime || 'TBD',
         duration: form.duration,
@@ -207,7 +260,7 @@ export const HomePage: React.FC = () => {
         `Inquiry Ref: ${refCode}`,
         `Name: ${form.name.trim()}`,
         `Phone: ${form.phone.trim()}`,
-        `Event: ${form.eventType}`,
+        `Event: ${finalEventType}`,
         `Date: ${form.eventDate}`,
         `Location: ${form.location.trim()}`,
         `Services: ${form.services.join(', ') || 'To discuss'}`,
@@ -230,99 +283,113 @@ export const HomePage: React.FC = () => {
 
   return (
     <main className="bg-navy-900 text-ivory overflow-x-hidden">
-      {/* HERO */}
-      <section className="relative min-h-[92vh] flex items-center pt-24 pb-16 overflow-hidden">
-        {/* Background photography with editorial navy gradient */}
-        <div className="absolute inset-0 z-0">
-          <img
-            src="/portfolio/s9.jpg"
-            alt="XPYLORA Production signature portrait"
-            className="w-full h-full object-cover object-top opacity-40 scale-105"
-          />
-          <div className="absolute inset-0 bg-gradient-to-r from-navy-950 via-navy-900/90 to-navy-900/55" />
-          <div className="absolute inset-0 bg-gradient-to-t from-navy-900 via-transparent to-navy-950/60" />
-        </div>
+      {/* FULL-BLEED CINEMATIC HERO CAROUSEL */}
+      <section className="relative min-h-[92vh] flex items-center pt-24 pb-16 overflow-hidden img-shield">
+        {HERO_SLIDES.map((slide, idx) => (
+          <div
+            key={slide.src}
+            className={`absolute inset-0 transition-opacity duration-1000 ${
+              idx === heroIdx ? 'opacity-100 z-0' : 'opacity-0 z-0 pointer-events-none'
+            }`}
+          >
+            <img
+              src={slide.src}
+              alt={slide.alt}
+              draggable={false}
+              onContextMenu={(e) => e.preventDefault()}
+              className={`w-full h-full object-cover ${slide.pos} protected-photo`}
+            />
+            <div className="absolute inset-0 bg-gradient-to-r from-navy-950/95 via-navy-950/70 to-navy-950/20" />
+            <div className="absolute inset-0 bg-gradient-to-t from-navy-900 via-transparent to-navy-950/55" />
+          </div>
+        ))}
 
         <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
-          <div className="grid lg:grid-cols-12 gap-12 items-center">
-            <div className="lg:col-span-7 space-y-6">
-              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-gold-400/35 bg-navy-950/60 backdrop-blur-sm">
-                <MapPin className="w-3.5 h-3.5 text-gold-400" />
-                <span className="text-xs font-medium tracking-wide text-gold-300">
-                  {text.locationBadge}
-                </span>
-              </div>
-
-              <p className="text-xs sm:text-sm uppercase tracking-[0.22em] text-gold-400 font-medium">
-                {text.hero.eyebrow}
-              </p>
-
-              <h1 className="font-serif text-4xl sm:text-5xl lg:text-6xl font-semibold leading-[1.12] tracking-tight">
-                {text.hero.title}
-              </h1>
-
-              <p className="text-base sm:text-lg text-ivory/80 max-w-2xl leading-relaxed">
-                {text.hero.subtitle}
-              </p>
-
-              <div className="flex flex-wrap items-center gap-3.5 pt-2">
-                <a
-                  href="#inquiry"
-                  className="inline-flex items-center gap-2 px-6 py-3.5 rounded-full bg-gold-400 text-navy-950 font-semibold text-sm hover:bg-gold-300 transition-colors shadow-gold"
-                >
-                  <span>{text.hero.primaryCta}</span>
-                  <ArrowRight className="w-4 h-4" />
-                </a>
-                <a
-                  href="#portfolio"
-                  className="inline-flex items-center gap-2 px-6 py-3.5 rounded-full border border-gold-400/40 text-ivory hover:bg-gold-400/10 font-medium text-sm transition-colors"
-                >
-                  <span>{text.hero.secondaryCta}</span>
-                </a>
-                <a
-                  href={buildWhatsAppUrl(
-                    WHATSAPP_MAIN,
-                    'Hello XPYLORA Production! I would like to inquire about event coverage.'
-                  )}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 px-5 py-3.5 rounded-full border border-white/15 text-ivory/90 hover:border-emerald-400/60 hover:text-emerald-300 font-medium text-sm transition-colors"
-                >
-                  <MessageCircle className="w-4 h-4" />
-                  <span>{text.hero.whatsappCta}</span>
-                </a>
-              </div>
+          <div className="max-w-2xl space-y-6">
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-gold-400/35 bg-navy-950/60 backdrop-blur-sm">
+              <MapPin className="w-3.5 h-3.5 text-gold-400" />
+              <span className="text-xs font-medium tracking-wide text-gold-300">
+                {text.locationBadge}
+              </span>
             </div>
 
-            {/* Hero Editorial Visual Frame */}
-            <div className="hidden lg:block lg:col-span-5">
-              <div className="relative">
-                <div className="absolute -inset-3 rounded-3xl border border-gold-400/20 pointer-events-none" />
-                <div className="rounded-2xl overflow-hidden shadow-card border border-gold-400/25 aspect-[4/5] bg-navy-800">
-                  <img
-                    src="/portfolio/s3.jpg"
-                    alt="XPYLORA Production wedding portraiture"
-                    className="w-full h-full object-cover object-top"
-                  />
-                </div>
-                <div className="absolute -bottom-5 -left-6 w-44 rounded-xl overflow-hidden shadow-card border border-gold-400/40 bg-navy-900">
-                  <img
-                    src="/portfolio/cultural-fire.jpg"
-                    alt="Cultural event coverage"
-                    className="w-full h-28 object-cover"
-                  />
-                </div>
-                <div className="absolute -top-5 -right-5 px-4 py-3 rounded-xl editorial-card text-center">
-                  <p className="text-[10px] uppercase tracking-[0.22em] text-gold-400">Official 2027</p>
-                  <p className="font-serif text-sm text-ivory mt-0.5">{text.brandTagline}</p>
-                </div>
+            <div className="flex items-center gap-3">
+              <span className="h-px w-10 bg-gold-400" />
+              <p className="text-xs uppercase tracking-[0.26em] text-gold-300 font-medium">
+                XPYLORA PRODUCTION
+              </p>
+            </div>
+
+            <h1 className="font-serif text-4xl sm:text-5xl lg:text-6xl font-semibold leading-[1.08] tracking-tight">
+              <span className="block text-ivory">{lang === 'si' ? 'ඔබේ සුවිශේෂී මොහොත.' : 'Every Moment.'}</span>
+              <span className="block italic gold-gradient-text mt-1">
+                {lang === 'si' ? 'සදාකාලික සිනමාත්මක මතකයක්.' : 'Forever Framed.'}
+              </span>
+            </h1>
+
+            <p className="text-base sm:text-lg text-ivory/85 max-w-xl leading-relaxed">
+              {text.hero.subtitle}
+            </p>
+
+            <div className="flex flex-wrap items-center gap-3.5 pt-2">
+              <a
+                href="#inquiry"
+                className="inline-flex items-center gap-2 px-6 py-3.5 rounded-full bg-gold-400 text-navy-950 font-semibold text-sm hover:bg-gold-300 transition-colors shadow-gold"
+              >
+                <span>{text.hero.primaryCta}</span>
+                <ArrowRight className="w-4 h-4" />
+              </a>
+              <a
+                href="#portfolio"
+                className="inline-flex items-center gap-2 px-6 py-3.5 rounded-full border border-gold-400/50 bg-navy-950/40 backdrop-blur-sm text-ivory hover:bg-gold-400/15 font-medium text-sm transition-colors"
+              >
+                <span>{text.hero.secondaryCta}</span>
+              </a>
+              <a
+                href={buildWhatsAppUrl(
+                  WHATSAPP_MAIN,
+                  'Hello XPYLORA Production! I would like to inquire about event coverage.'
+                )}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 px-5 py-3.5 rounded-full border border-white/20 bg-navy-950/40 backdrop-blur-sm text-ivory/90 hover:border-emerald-400/60 hover:text-emerald-300 font-medium text-sm transition-colors"
+              >
+                <MessageCircle className="w-4 h-4" />
+                <span>{text.hero.whatsappCta}</span>
+              </a>
+            </div>
+
+            {/* Carousel Controls */}
+            <div className="flex items-center gap-4 pt-6">
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setHeroIdx((heroIdx - 1 + HERO_SLIDES.length) % HERO_SLIDES.length)}
+                  className="w-9 h-9 rounded-full border border-white/25 bg-navy-950/50 hover:border-gold-400 flex items-center justify-center text-ivory transition-colors"
+                  aria-label="Previous slide"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setHeroIdx((heroIdx + 1) % HERO_SLIDES.length)}
+                  className="w-9 h-9 rounded-full border border-white/25 bg-navy-950/50 hover:border-gold-400 flex items-center justify-center text-ivory transition-colors"
+                  aria-label="Next slide"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="flex items-center gap-2 text-xs font-mono text-gold-300">
+                <span>0{heroIdx + 1}</span>
+                <span className="h-px w-12 bg-gold-400/40" />
+                <span className="text-mist">0{HERO_SLIDES.length}</span>
               </div>
             </div>
           </div>
         </div>
       </section>
 
-      {/* ACTIVE OFFERS (only shown when published & not expired) */}
+      {/* ACTIVE OFFERS */}
       {activeOffers.length > 0 && (
         <section className="py-10 bg-navy-950 border-y border-gold-400/20">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -337,7 +404,9 @@ export const HomePage: React.FC = () => {
                     <img
                       src={offer.image_url}
                       alt={lang === 'si' ? offer.title_si : offer.title_en}
-                      className="w-full sm:w-36 h-36 object-cover rounded-xl shrink-0"
+                      draggable={false}
+                      onContextMenu={(e) => e.preventDefault()}
+                      className="w-full sm:w-36 h-36 object-cover rounded-xl shrink-0 protected-photo"
                     />
                   )}
                   <div className="space-y-2">
@@ -366,7 +435,7 @@ export const HomePage: React.FC = () => {
         </section>
       )}
 
-      {/* SERVICES */}
+      {/* SERVICES WITH SHOWCASE IMAGES */}
       <section id="services" className="py-24 bg-navy-900">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="max-w-2xl mb-14 space-y-3">
@@ -382,28 +451,44 @@ export const HomePage: React.FC = () => {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
             {text.services.items.map((svc) => {
               const Icon = SERVICE_ICONS[svc.id as keyof typeof SERVICE_ICONS] || Camera;
+              const imgSrc = SERVICE_IMAGES[svc.id] || '/portfolio/bts-photo.jpg';
               return (
                 <div
                   key={svc.id}
-                  className="editorial-card editorial-card-hover rounded-2xl p-7 flex flex-col justify-between"
+                  className="editorial-card editorial-card-hover rounded-2xl overflow-hidden flex flex-col justify-between img-shield"
                 >
                   <div>
-                    <div className="w-12 h-12 rounded-xl bg-gold-400/12 border border-gold-400/30 flex items-center justify-center text-gold-300 mb-6">
-                      <Icon className="w-6 h-6" />
+                    <div className="relative aspect-[16/10] bg-navy-800 overflow-hidden">
+                      <img
+                        src={imgSrc}
+                        alt={svc.title}
+                        loading="lazy"
+                        draggable={false}
+                        onContextMenu={(e) => e.preventDefault()}
+                        className="w-full h-full object-cover protected-photo"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-navy-900/90 via-navy-900/20 to-transparent" />
+                      <div className="absolute bottom-3 left-4 w-9 h-9 rounded-lg bg-navy-950/80 border border-gold-400/40 flex items-center justify-center text-gold-300">
+                        <Icon className="w-4 h-4" />
+                      </div>
                     </div>
-                    <p className="text-[11px] uppercase tracking-[0.2em] text-gold-400 mb-2">
-                      {svc.tag}
-                    </p>
-                    <h3 className="font-serif text-xl text-ivory mb-3">{svc.title}</h3>
-                    <p className="text-sm text-mist leading-relaxed">{svc.desc}</p>
+                    <div className="p-6">
+                      <p className="text-[11px] uppercase tracking-[0.2em] text-gold-400 mb-2">
+                        {svc.tag}
+                      </p>
+                      <h3 className="font-serif text-xl text-ivory mb-2.5">{svc.title}</h3>
+                      <p className="text-sm text-mist leading-relaxed">{svc.desc}</p>
+                    </div>
                   </div>
-                  <a
-                    href="#inquiry"
-                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-gold-300 hover:text-gold-400 mt-6"
-                  >
-                    <span>{text.nav.quoteBtn}</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </a>
+                  <div className="px-6 pb-6">
+                    <a
+                      href="#inquiry"
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-gold-300 hover:text-gold-400"
+                    >
+                      <span>{text.nav.quoteBtn}</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </a>
+                  </div>
                 </div>
               );
             })}
@@ -415,147 +500,7 @@ export const HomePage: React.FC = () => {
         </div>
       </section>
 
-      {/* PORTFOLIO */}
-      <section id="portfolio" className="py-24 bg-navy-950 border-t border-white/5">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10">
-            <div className="max-w-2xl space-y-3">
-              <p className="text-xs uppercase tracking-[0.24em] text-gold-400 font-medium">
-                {text.portfolio.eyebrow}
-              </p>
-              <h2 className="font-serif text-3xl sm:text-4xl font-semibold text-ivory">
-                {text.portfolio.title}
-              </h2>
-              <p className="text-mist">{text.portfolio.subtitle}</p>
-            </div>
-          </div>
-
-          {/* Filter Pills */}
-          <div className="flex flex-wrap gap-2 mb-10">
-            {FILTER_CATEGORIES.map((cat) => {
-              const active = activeCategory === cat;
-              return (
-                <button
-                  key={cat}
-                  type="button"
-                  onClick={() => setActiveCategory(cat)}
-                  className={`px-4 py-2 rounded-full text-xs sm:text-sm font-medium transition-all ${
-                    active
-                      ? 'bg-gold-400 text-navy-950 shadow-gold'
-                      : 'bg-navy-800/80 text-ivory/80 border border-white/10 hover:border-gold-400/40'
-                  }`}
-                >
-                  {text.portfolio.categories[cat]}
-                </button>
-              );
-            })}
-          </div>
-
-          {visiblePortfolio.length === 0 ? (
-            <div className="editorial-card rounded-2xl p-12 text-center">
-              <Camera className="w-10 h-10 text-gold-400/60 mx-auto mb-3" />
-              <p className="text-ivory/85 text-sm max-w-md mx-auto">{text.portfolio.empty}</p>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-              {visiblePortfolio.map((item, idx) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setLightboxIdx(idx)}
-                  className="group relative rounded-2xl overflow-hidden bg-navy-800 border border-white/10 hover:border-gold-400/50 transition-all text-left aspect-[4/5]"
-                >
-                  <img
-                    src={item.image_url}
-                    alt={item.alt_text}
-                    loading="lazy"
-                    className="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-500"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-navy-950/90 via-navy-950/15 to-transparent opacity-90 group-hover:opacity-100 transition-opacity" />
-                  <div className="absolute bottom-0 inset-x-0 p-5">
-                    <p className="text-[10px] uppercase tracking-[0.22em] text-gold-400 mb-1">
-                      {text.portfolio.categories[item.category]}
-                    </p>
-                    <p className="font-serif text-lg text-ivory">
-                      {lang === 'si' ? item.title_si : item.title_en}
-                    </p>
-                  </div>
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-      </section>
-
-      {/* FILMS & REELS */}
-      <section id="films" className="py-24 bg-navy-900 border-t border-white/5">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="max-w-2xl mb-12 space-y-3">
-            <p className="text-xs uppercase tracking-[0.24em] text-gold-400 font-medium">
-              {text.films.eyebrow}
-            </p>
-            <h2 className="font-serif text-3xl sm:text-4xl font-semibold text-ivory">
-              {text.films.title}
-            </h2>
-            <p className="text-mist">{text.films.subtitle}</p>
-          </div>
-
-          {publishedVideos.length === 0 ? (
-            <div className="editorial-card rounded-2xl p-10 text-center space-y-4">
-              <Film className="w-10 h-10 text-gold-400 mx-auto" />
-              <h3 className="font-serif text-2xl text-ivory">{text.films.emptyTitle}</h3>
-              <p className="text-sm text-mist max-w-lg mx-auto">{text.films.emptyDesc}</p>
-              <div className="flex flex-wrap justify-center gap-3 pt-2">
-                <a href={SOCIAL_LINKS.youtube} target="_blank" rel="noopener noreferrer" className="px-4 py-2 rounded-full bg-gold-400 text-navy-950 text-xs font-semibold hover:bg-gold-300">
-                  YouTube
-                </a>
-                <a href={SOCIAL_LINKS.facebook} target="_blank" rel="noopener noreferrer" className="px-4 py-2 rounded-full border border-gold-400/40 text-gold-300 text-xs font-medium hover:bg-gold-400/10">
-                  Facebook
-                </a>
-                <a href={SOCIAL_LINKS.tiktok} target="_blank" rel="noopener noreferrer" className="px-4 py-2 rounded-full border border-gold-400/40 text-gold-300 text-xs font-medium hover:bg-gold-400/10">
-                  TikTok
-                </a>
-                <a href={SOCIAL_LINKS.instagram} target="_blank" rel="noopener noreferrer" className="px-4 py-2 rounded-full border border-gold-400/40 text-gold-300 text-xs font-medium hover:bg-gold-400/10">
-                  Instagram
-                </a>
-              </div>
-            </div>
-          ) : (
-            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
-              {publishedVideos.map((vid) => (
-                <div key={vid.id} className="editorial-card rounded-2xl overflow-hidden flex flex-col">
-                  {vid.thumbnail_url ? (
-                    <img src={vid.thumbnail_url} alt={vid.title} className="w-full h-48 object-cover" />
-                  ) : (
-                    <div className="w-full h-48 bg-navy-800 flex items-center justify-center">
-                      <Film className="w-10 h-10 text-gold-400/60" />
-                    </div>
-                  )}
-                  <div className="p-5 flex-1 flex flex-col justify-between">
-                    <div>
-                      <p className="text-[11px] uppercase tracking-widest text-gold-400">{vid.platform} · {vid.category}</p>
-                      <h3 className="font-serif text-lg text-ivory mt-1">{vid.title}</h3>
-                    </div>
-                    {isSafeHttpsUrl(vid.url) && (
-                      <a
-                        href={vid.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-gold-300 mt-4 hover:text-gold-400"
-                      >
-                        <span>{text.films.watchBtn}</span>
-                        <ExternalLink className="w-3.5 h-3.5" />
-                      </a>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      </section>
-
-      {/* CREW / LEADERSHIP */}
+      {/* CREW / LEADERSHIP (STATIC, NO ZOOM, NO RIGHT-CLICK DOWNLOAD) */}
       <section id="crew" className="py-24 bg-navy-950 border-t border-white/5">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="max-w-2xl mb-14 space-y-3">
@@ -572,15 +517,28 @@ export const HomePage: React.FC = () => {
             {publishedCrew.map((member) => (
               <div
                 key={member.id}
-                className="editorial-card editorial-card-hover rounded-2xl overflow-hidden grid sm:grid-cols-5"
+                className="editorial-card rounded-2xl overflow-hidden grid sm:grid-cols-5"
               >
-                <div className="sm:col-span-2 bg-navy-800 aspect-[4/5] sm:aspect-auto">
+                <div
+                  className="relative sm:col-span-2 bg-navy-800 aspect-[4/5] sm:aspect-auto img-shield"
+                  onContextMenu={(e) => e.preventDefault()}
+                >
                   {member.photo_url ? (
-                    <img
-                      src={member.photo_url}
-                      alt={member.name}
-                      className="w-full h-full object-cover object-top"
-                    />
+                    <>
+                      <img
+                        src={member.photo_url}
+                        alt={member.name}
+                        draggable={false}
+                        onContextMenu={(e) => e.preventDefault()}
+                        className="w-full h-full object-cover object-top protected-photo"
+                      />
+                      {/* Blocks right-click / drag / zoom interaction */}
+                      <div
+                        className="absolute inset-0 z-10"
+                        onContextMenu={(e) => e.preventDefault()}
+                        aria-hidden="true"
+                      />
+                    </>
                   ) : (
                     <div className="w-full h-full flex items-center justify-center text-gold-400/40">
                       <Camera className="w-12 h-12" />
@@ -673,10 +631,77 @@ export const HomePage: React.FC = () => {
         </div>
       </section>
 
+      {/* FILMS & REELS */}
+      <section id="films" className="py-20 bg-navy-950 border-t border-white/5">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="max-w-2xl mb-12 space-y-3">
+            <p className="text-xs uppercase tracking-[0.24em] text-gold-400 font-medium">
+              {text.films.eyebrow}
+            </p>
+            <h2 className="font-serif text-3xl sm:text-4xl font-semibold text-ivory">
+              {text.films.title}
+            </h2>
+            <p className="text-mist">{text.films.subtitle}</p>
+          </div>
+
+          {publishedVideos.length === 0 ? (
+            <div className="editorial-card rounded-2xl p-10 text-center space-y-4">
+              <Film className="w-10 h-10 text-gold-400 mx-auto" />
+              <h3 className="font-serif text-2xl text-ivory">{text.films.emptyTitle}</h3>
+              <p className="text-sm text-mist max-w-lg mx-auto">{text.films.emptyDesc}</p>
+              <div className="flex flex-wrap justify-center gap-3 pt-2">
+                <a href={SOCIAL_LINKS.youtube} target="_blank" rel="noopener noreferrer" className="px-4 py-2 rounded-full bg-gold-400 text-navy-950 text-xs font-semibold hover:bg-gold-300">
+                  YouTube
+                </a>
+                <a href={SOCIAL_LINKS.facebook} target="_blank" rel="noopener noreferrer" className="px-4 py-2 rounded-full border border-gold-400/40 text-gold-300 text-xs font-medium hover:bg-gold-400/10">
+                  Facebook
+                </a>
+                <a href={SOCIAL_LINKS.tiktok} target="_blank" rel="noopener noreferrer" className="px-4 py-2 rounded-full border border-gold-400/40 text-gold-300 text-xs font-medium hover:bg-gold-400/10">
+                  TikTok
+                </a>
+                <a href={SOCIAL_LINKS.instagram} target="_blank" rel="noopener noreferrer" className="px-4 py-2 rounded-full border border-gold-400/40 text-gold-300 text-xs font-medium hover:bg-gold-400/10">
+                  Instagram
+                </a>
+              </div>
+            </div>
+          ) : (
+            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
+              {publishedVideos.map((vid) => (
+                <div key={vid.id} className="editorial-card rounded-2xl overflow-hidden flex flex-col">
+                  {vid.thumbnail_url ? (
+                    <img src={vid.thumbnail_url} alt={vid.title} draggable={false} className="w-full h-48 object-cover protected-photo" />
+                  ) : (
+                    <div className="w-full h-48 bg-navy-800 flex items-center justify-center">
+                      <Film className="w-10 h-10 text-gold-400/60" />
+                    </div>
+                  )}
+                  <div className="p-5 flex-1 flex flex-col justify-between">
+                    <div>
+                      <p className="text-[11px] uppercase tracking-widest text-gold-400">{vid.platform} · {vid.category}</p>
+                      <h3 className="font-serif text-lg text-ivory mt-1">{vid.title}</h3>
+                    </div>
+                    {isSafeHttpsUrl(vid.url) && (
+                      <a
+                        href={vid.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-gold-300 mt-4 hover:text-gold-400"
+                      >
+                        <span>{text.films.watchBtn}</span>
+                        <ExternalLink className="w-3.5 h-3.5" />
+                      </a>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
+
       {/* AVAILABILITY CALENDAR & CATALOGUES */}
-      <section id="calendar" className="py-24 bg-navy-950 border-t border-white/5">
+      <section id="calendar" className="py-24 bg-navy-900 border-t border-white/5">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid lg:grid-cols-12 gap-10">
-          {/* Calendar */}
           <div className="lg:col-span-6 space-y-6">
             <div className="space-y-3">
               <p className="text-xs uppercase tracking-[0.24em] text-gold-400 font-medium">
@@ -733,7 +758,6 @@ export const HomePage: React.FC = () => {
             </div>
           </div>
 
-          {/* PDF Catalogues */}
           <div id="catalogues" className="lg:col-span-6 space-y-6">
             <div className="space-y-3">
               <p className="text-xs uppercase tracking-[0.24em] text-gold-400 font-medium">
@@ -783,7 +807,7 @@ export const HomePage: React.FC = () => {
       </section>
 
       {/* INQUIRY FORM */}
-      <section id="inquiry" className="py-24 bg-navy-900 border-t border-white/5">
+      <section id="inquiry" className="py-24 bg-navy-950 border-t border-white/5">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center max-w-2xl mx-auto mb-12 space-y-3">
             <p className="text-xs uppercase tracking-[0.24em] text-gold-400 font-medium">
@@ -884,6 +908,23 @@ export const HomePage: React.FC = () => {
                   </div>
                 </div>
 
+                {/* Mandatory Other Event input */}
+                {form.eventType === 'Other Event' && (
+                  <div>
+                    <label className="block text-xs font-medium text-gold-300 mb-1.5">
+                      {lang === 'si' ? 'උත්සව වර්ගය සඳහන් කරන්න (අනිවාර්යයි) *' : 'Please Specify Your Event Type *'}
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={form.otherEventType}
+                      onChange={(e) => setForm({ ...form, otherEventType: e.target.value })}
+                      placeholder={lang === 'si' ? 'උදා: ආයතනික උත්සවය, පෙරහැර, උපාධි ප්‍රදානෝත්සවය...' : 'e.g., Graduation, House Warming, Anniversary, Concert...'}
+                      className="w-full rounded-xl bg-navy-950/80 border border-gold-400/50 px-4 py-3 text-sm text-ivory focus:border-gold-400 focus:outline-none"
+                    />
+                  </div>
+                )}
+
                 <div className="grid sm:grid-cols-3 gap-5">
                   <div>
                     <label className="block text-xs font-medium text-gold-300 mb-1.5">
@@ -892,10 +933,16 @@ export const HomePage: React.FC = () => {
                     <input
                       type="date"
                       required
+                      min={minEventDate}
                       value={form.eventDate}
                       onChange={(e) => setForm({ ...form, eventDate: e.target.value })}
                       className="w-full rounded-xl bg-navy-950/80 border border-white/15 px-4 py-3 text-sm text-ivory focus:border-gold-400 focus:outline-none"
                     />
+                    <p className="text-[11px] text-amber-300/90 mt-1">
+                      {lang === 'si'
+                        ? `අවම දින 2කට පෙර දැනුම් දිය යුතුයි (${minEventDate} සිට).`
+                        : `Minimum 2 days advance notice (from ${minEventDate}).`}
+                    </p>
                   </div>
                   <div>
                     <label className="block text-xs font-medium text-gold-300 mb-1.5">
@@ -1031,7 +1078,7 @@ export const HomePage: React.FC = () => {
       </section>
 
       {/* FAQ */}
-      <section id="faq" className="py-24 bg-navy-950 border-t border-white/5">
+      <section id="faq" className="py-24 bg-navy-900 border-t border-white/5">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center max-w-2xl mx-auto mb-12 space-y-3">
             <p className="text-xs uppercase tracking-[0.24em] text-gold-400 font-medium">
@@ -1070,6 +1117,78 @@ export const HomePage: React.FC = () => {
               );
             })}
           </div>
+        </div>
+      </section>
+
+      {/* PORTFOLIO GALLERY (PLACED AT THE BOTTOM AS REQUESTED, RIGHT-CLICK PROTECTED) */}
+      <section id="portfolio" className="py-24 bg-navy-950 border-t border-white/5">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="max-w-2xl mb-10 space-y-3">
+            <p className="text-xs uppercase tracking-[0.24em] text-gold-400 font-medium">
+              {text.portfolio.eyebrow}
+            </p>
+            <h2 className="font-serif text-3xl sm:text-4xl font-semibold text-ivory">
+              {text.portfolio.title}
+            </h2>
+            <p className="text-mist">{text.portfolio.subtitle}</p>
+          </div>
+
+          <div className="flex flex-wrap gap-2 mb-10">
+            {FILTER_CATEGORIES.map((cat) => {
+              const active = activeCategory === cat;
+              return (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => setActiveCategory(cat)}
+                  className={`px-4 py-2 rounded-full text-xs sm:text-sm font-medium transition-all ${
+                    active
+                      ? 'bg-gold-400 text-navy-950 shadow-gold'
+                      : 'bg-navy-800/80 text-ivory/80 border border-white/10 hover:border-gold-400/40'
+                  }`}
+                >
+                  {text.portfolio.categories[cat]}
+                </button>
+              );
+            })}
+          </div>
+
+          {visiblePortfolio.length === 0 ? (
+            <div className="editorial-card rounded-2xl p-12 text-center">
+              <Camera className="w-10 h-10 text-gold-400/60 mx-auto mb-3" />
+              <p className="text-ivory/85 text-sm max-w-md mx-auto">{text.portfolio.empty}</p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+              {visiblePortfolio.map((item, idx) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setLightboxIdx(idx)}
+                  onContextMenu={(e) => e.preventDefault()}
+                  className="group relative rounded-2xl overflow-hidden bg-navy-800 border border-white/10 hover:border-gold-400/50 transition-all text-left aspect-[4/5] img-shield"
+                >
+                  <img
+                    src={item.image_url}
+                    alt={item.alt_text}
+                    loading="lazy"
+                    draggable={false}
+                    onContextMenu={(e) => e.preventDefault()}
+                    className="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-500 protected-photo"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-navy-950/90 via-navy-950/15 to-transparent opacity-90 group-hover:opacity-100 transition-opacity z-10" />
+                  <div className="absolute bottom-0 inset-x-0 p-5 z-20">
+                    <p className="text-[10px] uppercase tracking-[0.22em] text-gold-400 mb-1">
+                      {text.portfolio.categories[item.category]}
+                    </p>
+                    <p className="font-serif text-lg text-ivory">
+                      {lang === 'si' ? item.title_si : item.title_en}
+                    </p>
+                  </div>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       </section>
 
