@@ -1,0 +1,86 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    background-color: #050d1c;
+    color: #f7f2e9;
+    font-family: 'Inter', 'Noto Sans Sinhala', system-ui, sans-serif;
+  }
+
+  body {
+    overflow-x: hidden;
+  }
+
+  :focus-visible {
+    outline: 2px solid #d3af70;
+    outline-offset: 2px;
+  }
+}
+
+.gold-gradient-text {
+  background: linear-gradient(135deg, #f3e2bc 0%, #d3af70 50%, #b5893e 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.editorial-card {
+  background: linear-gradient(160deg, rgba(16, 35, 63, 0.72) 0%, rgba(11, 26, 48, 0.92) 100%);
+  border: 1px solid rgba(211, 175, 112, 0.16);
+  backdrop-filter: blur(8px);
+}
+
+.editorial-card-hover {
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.35s ease, box-shadow 0.35s ease;
+}
+
+.editorial-card-hover:hover {
+  transform: translateY(-4px);
+  border-color: rgba(211, 175, 112, 0.45);
+  box-shadow: 0 24px 60px -24px rgba(0, 0, 0, 0.75);
+}
+
+/* Smooth custom scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #040a16;
+}
+::-webkit-scrollbar-thumb {
+  background: #193152;
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #d3af70;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Print styles for A4 Quotations */
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #050d1c !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .print-area {
+    background: #ffffff !important;
+    color: #050d1c !important;
+    box-shadow: none !important;
+    border: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    max-width: 100% !important;
+  }
+}

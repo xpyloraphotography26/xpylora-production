@@ -1,0 +1,1084 @@
+import React, { useMemo, useState } from 'react';
+import {
+  Camera,
+  Film,
+  Plane,
+  Radio,
+  ArrowRight,
+  MessageCircle,
+  Download,
+  ChevronDown,
+  MapPin,
+  Instagram,
+  Phone,
+  Calendar as CalendarIcon,
+  CheckCircle2,
+  AlertCircle,
+  ExternalLink,
+  Star,
+  Sparkles,
+  Upload,
+} from 'lucide-react';
+import { useStudio } from '../lib/store';
+import { t } from '../i18n/translations';
+import { PortfolioCategory } from '../types';
+import {
+  WHATSAPP_MAIN,
+  buildWhatsAppUrl,
+  formatDisplayDate,
+  generateReferenceCode,
+  isOfferActive,
+  isSafeHttpsUrl,
+  isValidSriLankanPhone,
+  makeId,
+} from '../lib/utils';
+import { SOCIAL_LINKS } from '../data/seed';
+import { Lightbox } from '../components/Lightbox';
+
+const SERVICE_ICONS = {
+  photography: Camera,
+  cinematography: Film,
+  drone: Plane,
+  live: Radio,
+};
+
+const FILTER_CATEGORIES: Array<'all' | PortfolioCategory> = [
+  'all',
+  'wedding',
+  'preshoot',
+  'engagement',
+  'homecoming',
+  'cultural',
+  'religious',
+  'drone',
+  'bts',
+  'birthday',
+  'corporate',
+  'music_video',
+  'live',
+];
+
+const EVENT_TYPE_OPTIONS = [
+  'Wedding Day',
+  'Homecoming',
+  'Pre-Shoot',
+  'Engagement',
+  'Cultural / Religious Event',
+  'School / Academic Event',
+  'Birthday / Family Event',
+  'Corporate / Live Production',
+  'Music Video / Drone Only',
+  'Other Event',
+];
+
+const SERVICE_CHOICES = ['Photography', 'Cinematography / Video', 'Drone Coverage', 'Live Broadcasting'];
+
+export const HomePage: React.FC = () => {
+  const { lang, portfolio, videos, offers, crew, reviews, availability, upsertBooking, isSupabaseLive } =
+    useStudio();
+  const text = t(lang);
+
+  // Portfolio filtering & lightbox
+  const [activeCategory, setActiveCategory] = useState<'all' | PortfolioCategory>('all');
+  const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
+
+  const visiblePortfolio = useMemo(() => {
+    const pub = portfolio.filter((p) => p.published).sort((a, b) => a.sort_order - b.sort_order);
+    return activeCategory === 'all' ? pub : pub.filter((p) => p.category === activeCategory);
+  }, [portfolio, activeCategory]);
+
+  const activeOffers = useMemo(
+    () => offers.filter((o) => o.published && isOfferActive(o.start_date, o.end_date)),
+    [offers]
+  );
+
+  const publishedCrew = useMemo(
+    () => crew.filter((c) => c.published).sort((a, b) => a.sort_order - b.sort_order),
+    [crew]
+  );
+
+  const publishedVideos = useMemo(
+    () => videos.filter((v) => v.published).sort((a, b) => a.sort_order - b.sort_order),
+    [videos]
+  );
+
+  const approvedReviews = useMemo(() => reviews.filter((r) => r.approved), [reviews]);
+
+  const sortedAvailability = useMemo(
+    () => [...availability].sort((a, b) => a.event_date.localeCompare(b.event_date)).slice(0, 12),
+    [availability]
+  );
+
+  // FAQ state
+  const [openFaq, setOpenFaq] = useState<number | null>(0);
+
+  // Inquiry form state
+  const [form, setForm] = useState({
+    name: '',
+    phone: '',
+    email: '',
+    eventType: 'Wedding Day',
+    eventDate: '',
+    startTime: '',
+    duration: 'Full Day',
+    location: '',
+    venueType: 'Indoor / Hotel',
+    guests: '',
+    services: ['Photography', 'Cinematography / Video'] as string[],
+    deliverables: '',
+    notes: '',
+    consent: false,
+  });
+  const [attachmentName, setAttachmentName] = useState<string>('');
+  const [formError, setFormError] = useState<string>('');
+  const [submittedRef, setSubmittedRef] = useState<{ code: string; waUrl: string } | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  const toggleService = (svc: string) => {
+    setForm((prev) => ({
+      ...prev,
+      services: prev.services.includes(svc)
+        ? prev.services.filter((s) => s !== svc)
+        : [...prev.services, svc],
+    }));
+  };
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) {
+      setAttachmentName('');
+      return;
+    }
+    const allowed = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
+    if (!allowed.includes(file.type) || file.size > 10 * 1024 * 1024) {
+      setFormError(text.inquiry.errorFile);
+      e.target.value = '';
+      setAttachmentName('');
+      return;
+    }
+    setFormError('');
+    setAttachmentName(file.name);
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setFormError('');
+    if (!form.name.trim() || !form.location.trim() || !form.eventDate) {
+      setFormError(lang === 'si' ? 'කරුණාකර නම, දිනය සහ ස්ථානය සම්පූර්ණ කරන්න.' : 'Please fill in your name, event date, and location.');
+      return;
+    }
+    if (!isValidSriLankanPhone(form.phone)) {
+      setFormError(text.inquiry.errorPhone);
+      return;
+    }
+    if (!form.consent) {
+      setFormError(text.inquiry.errorConsent);
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const refCode = generateReferenceCode();
+      upsertBooking({
+        id: makeId('bkg'),
+        reference_code: refCode,
+        client_name: form.name.trim(),
+        phone: form.phone.trim(),
+        email: form.email.trim() || undefined,
+        event_type: form.eventType,
+        event_date: form.eventDate,
+        start_time: form.startTime || 'TBD',
+        duration: form.duration,
+        location: form.location.trim(),
+        venue_type: form.venueType,
+        guest_count: form.guests.trim() || undefined,
+        services: form.services,
+        deliverables: form.deliverables.trim() || undefined,
+        notes: form.notes.trim() || undefined,
+        attachment_name: attachmentName || undefined,
+        status: 'new',
+        total_amount: 0,
+        payments: [],
+        created_at: new Date().toISOString(),
+      });
+
+      const waMessage = [
+        `Hello XPYLORA Production!`,
+        `Inquiry Ref: ${refCode}`,
+        `Name: ${form.name.trim()}`,
+        `Phone: ${form.phone.trim()}`,
+        `Event: ${form.eventType}`,
+        `Date: ${form.eventDate}`,
+        `Location: ${form.location.trim()}`,
+        `Services: ${form.services.join(', ') || 'To discuss'}`,
+        form.notes.trim() ? `Notes: ${form.notes.trim()}` : '',
+        `Please confirm availability and share quotation details.`,
+      ]
+        .filter(Boolean)
+        .join('\n');
+
+      setSubmittedRef({
+        code: refCode,
+        waUrl: buildWhatsAppUrl(WHATSAPP_MAIN, waMessage),
+      });
+    } catch {
+      setFormError(text.inquiry.errorServer);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <main className="bg-navy-900 text-ivory overflow-x-hidden">
+      {/* HERO */}
+      <section className="relative min-h-[92vh] flex items-center pt-24 pb-16 overflow-hidden">
+        {/* Background photography with editorial navy gradient */}
+        <div className="absolute inset-0 z-0">
+          <img
+            src="/portfolio/s9.jpg"
+            alt="XPYLORA Production signature portrait"
+            className="w-full h-full object-cover object-top opacity-40 scale-105"
+          />
+          <div className="absolute inset-0 bg-gradient-to-r from-navy-950 via-navy-900/90 to-navy-900/55" />
+          <div className="absolute inset-0 bg-gradient-to-t from-navy-900 via-transparent to-navy-950/60" />
+        </div>
+
+        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
+          <div className="grid lg:grid-cols-12 gap-12 items-center">
+            <div className="lg:col-span-7 space-y-6">
+              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-gold-400/35 bg-navy-950/60 backdrop-blur-sm">
+                <MapPin className="w-3.5 h-3.5 text-gold-400" />
+                <span className="text-xs font-medium tracking-wide text-gold-300">
+                  {text.locationBadge}
+                </span>
+              </div>
+
+              <p className="text-xs sm:text-sm uppercase tracking-[0.22em] text-gold-400 font-medium">
+                {text.hero.eyebrow}
+              </p>
+
+              <h1 className="font-serif text-4xl sm:text-5xl lg:text-6xl font-semibold leading-[1.12] tracking-tight">
+                {text.hero.title}
+              </h1>
+
+              <p className="text-base sm:text-lg text-ivory/80 max-w-2xl leading-relaxed">
+                {text.hero.subtitle}
+              </p>
+
+              <div className="flex flex-wrap items-center gap-3.5 pt-2">
+                <a
+                  href="#inquiry"
+                  className="inline-flex items-center gap-2 px-6 py-3.5 rounded-full bg-gold-400 text-navy-950 font-semibold text-sm hover:bg-gold-300 transition-colors shadow-gold"
+                >
+                  <span>{text.hero.primaryCta}</span>
+                  <ArrowRight className="w-4 h-4" />
+                </a>
+                <a
+                  href="#portfolio"
+                  className="inline-flex items-center gap-2 px-6 py-3.5 rounded-full border border-gold-400/40 text-ivory hover:bg-gold-400/10 font-medium text-sm transition-colors"
+                >
+                  <span>{text.hero.secondaryCta}</span>
+                </a>
+                <a
+                  href={buildWhatsAppUrl(
+                    WHATSAPP_MAIN,
+                    'Hello XPYLORA Production! I would like to inquire about event coverage.'
+                  )}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 px-5 py-3.5 rounded-full border border-white/15 text-ivory/90 hover:border-emerald-400/60 hover:text-emerald-300 font-medium text-sm transition-colors"
+                >
+                  <MessageCircle className="w-4 h-4" />
+                  <span>{text.hero.whatsappCta}</span>
+                </a>
+              </div>
+            </div>
+
+            {/* Hero Editorial Visual Frame */}
+            <div className="hidden lg:block lg:col-span-5">
+              <div className="relative">
+                <div className="absolute -inset-3 rounded-3xl border border-gold-400/20 pointer-events-none" />
+                <div className="rounded-2xl overflow-hidden shadow-card border border-gold-400/25 aspect-[4/5] bg-navy-800">
+                  <img
+                    src="/portfolio/s3.jpg"
+                    alt="XPYLORA Production wedding portraiture"
+                    className="w-full h-full object-cover object-top"
+                  />
+                </div>
+                <div className="absolute -bottom-5 -left-6 w-44 rounded-xl overflow-hidden shadow-card border border-gold-400/40 bg-navy-900">
+                  <img
+                    src="/portfolio/cultural-fire.jpg"
+                    alt="Cultural event coverage"
+                    className="w-full h-28 object-cover"
+                  />
+                </div>
+                <div className="absolute -top-5 -right-5 px-4 py-3 rounded-xl editorial-card text-center">
+                  <p className="text-[10px] uppercase tracking-[0.22em] text-gold-400">Official 2027</p>
+                  <p className="font-serif text-sm text-ivory mt-0.5">{text.brandTagline}</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ACTIVE OFFERS (only shown when published & not expired) */}
+      {activeOffers.length > 0 && (
+        <section className="py-10 bg-navy-950 border-y border-gold-400/20">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="flex items-center gap-2 text-gold-400 text-xs uppercase tracking-[0.22em] mb-4">
+              <Sparkles className="w-4 h-4" />
+              <span>{text.offers.eyebrow}</span>
+            </div>
+            <div className="grid md:grid-cols-2 gap-6">
+              {activeOffers.map((offer) => (
+                <div key={offer.id} className="editorial-card rounded-2xl p-6 flex flex-col sm:flex-row gap-5">
+                  {offer.image_url && (
+                    <img
+                      src={offer.image_url}
+                      alt={lang === 'si' ? offer.title_si : offer.title_en}
+                      className="w-full sm:w-36 h-36 object-cover rounded-xl shrink-0"
+                    />
+                  )}
+                  <div className="space-y-2">
+                    {offer.highlight_tag && (
+                      <span className="inline-block px-2.5 py-0.5 rounded-full bg-gold-400/20 text-gold-300 text-xs font-semibold">
+                        {offer.highlight_tag}
+                      </span>
+                    )}
+                    <h3 className="font-serif text-xl text-ivory">
+                      {lang === 'si' ? offer.title_si : offer.title_en}
+                    </h3>
+                    <p className="text-sm text-mist leading-relaxed">
+                      {lang === 'si' ? offer.description_si : offer.description_en}
+                    </p>
+                    {offer.end_date && (
+                      <p className="text-xs text-gold-400/90">
+                        {lang === 'si' ? 'වලංගු අවසන් දිනය: ' : 'Valid until: '}
+                        {formatDisplayDate(offer.end_date, lang)}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* SERVICES */}
+      <section id="services" className="py-24 bg-navy-900">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="max-w-2xl mb-14 space-y-3">
+            <p className="text-xs uppercase tracking-[0.24em] text-gold-400 font-medium">
+              {text.services.eyebrow}
+            </p>
+            <h2 className="font-serif text-3xl sm:text-4xl font-semibold text-ivory">
+              {text.services.title}
+            </h2>
+            <p className="text-mist leading-relaxed">{text.services.subtitle}</p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+            {text.services.items.map((svc) => {
+              const Icon = SERVICE_ICONS[svc.id as keyof typeof SERVICE_ICONS] || Camera;
+              return (
+                <div
+                  key={svc.id}
+                  className="editorial-card editorial-card-hover rounded-2xl p-7 flex flex-col justify-between"
+                >
+                  <div>
+                    <div className="w-12 h-12 rounded-xl bg-gold-400/12 border border-gold-400/30 flex items-center justify-center text-gold-300 mb-6">
+                      <Icon className="w-6 h-6" />
+                    </div>
+                    <p className="text-[11px] uppercase tracking-[0.2em] text-gold-400 mb-2">
+                      {svc.tag}
+                    </p>
+                    <h3 className="font-serif text-xl text-ivory mb-3">{svc.title}</h3>
+                    <p className="text-sm text-mist leading-relaxed">{svc.desc}</p>
+                  </div>
+                  <a
+                    href="#inquiry"
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-gold-300 hover:text-gold-400 mt-6"
+                  >
+                    <span>{text.nav.quoteBtn}</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </a>
+                </div>
+              );
+            })}
+          </div>
+
+          <p className="mt-8 text-xs sm:text-sm text-mist/90 border-l-2 border-gold-400/60 pl-4">
+            {text.services.note}
+          </p>
+        </div>
+      </section>
+
+      {/* PORTFOLIO */}
+      <section id="portfolio" className="py-24 bg-navy-950 border-t border-white/5">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10">
+            <div className="max-w-2xl space-y-3">
+              <p className="text-xs uppercase tracking-[0.24em] text-gold-400 font-medium">
+                {text.portfolio.eyebrow}
+              </p>
+              <h2 className="font-serif text-3xl sm:text-4xl font-semibold text-ivory">
+                {text.portfolio.title}
+              </h2>
+              <p className="text-mist">{text.portfolio.subtitle}</p>
+            </div>
+          </div>
+
+          {/* Filter Pills */}
+          <div className="flex flex-wrap gap-2 mb-10">
+            {FILTER_CATEGORIES.map((cat) => {
+              const active = activeCategory === cat;
+              return (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => setActiveCategory(cat)}
+                  className={`px-4 py-2 rounded-full text-xs sm:text-sm font-medium transition-all ${
+                    active
+                      ? 'bg-gold-400 text-navy-950 shadow-gold'
+                      : 'bg-navy-800/80 text-ivory/80 border border-white/10 hover:border-gold-400/40'
+                  }`}
+                >
+                  {text.portfolio.categories[cat]}
+                </button>
+              );
+            })}
+          </div>
+
+          {visiblePortfolio.length === 0 ? (
+            <div className="editorial-card rounded-2xl p-12 text-center">
+              <Camera className="w-10 h-10 text-gold-400/60 mx-auto mb-3" />
+              <p className="text-ivory/85 text-sm max-w-md mx-auto">{text.portfolio.empty}</p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+              {visiblePortfolio.map((item, idx) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setLightboxIdx(idx)}
+                  className="group relative rounded-2xl overflow-hidden bg-navy-800 border border-white/10 hover:border-gold-400/50 transition-all text-left aspect-[4/5]"
+                >
+                  <img
+                    src={item.image_url}
+                    alt={item.alt_text}
+                    loading="lazy"
+                    className="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-500"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-navy-950/90 via-navy-950/15 to-transparent opacity-90 group-hover:opacity-100 transition-opacity" />
+                  <div className="absolute bottom-0 inset-x-0 p-5">
+                    <p className="text-[10px] uppercase tracking-[0.22em] text-gold-400 mb-1">
+                      {text.portfolio.categories[item.category]}
+                    </p>
+                    <p className="font-serif text-lg text-ivory">
+                      {lang === 'si' ? item.title_si : item.title_en}
+                    </p>
+                  </div>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* FILMS & REELS */}
+      <section id="films" className="py-24 bg-navy-900 border-t border-white/5">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="max-w-2xl mb-12 space-y-3">
+            <p className="text-xs uppercase tracking-[0.24em] text-gold-400 font-medium">
+              {text.films.eyebrow}
+            </p>
+            <h2 className="font-serif text-3xl sm:text-4xl font-semibold text-ivory">
+              {text.films.title}
+            </h2>
+            <p className="text-mist">{text.films.subtitle}</p>
+          </div>
+
+          {publishedVideos.length === 0 ? (
+            <div className="editorial-card rounded-2xl p-10 text-center space-y-4">
+              <Film className="w-10 h-10 text-gold-400 mx-auto" />
+              <h3 className="font-serif text-2xl text-ivory">{text.films.emptyTitle}</h3>
+              <p className="text-sm text-mist max-w-lg mx-auto">{text.films.emptyDesc}</p>
+              <div className="flex flex-wrap justify-center gap-3 pt-2">
+                <a href={SOCIAL_LINKS.youtube} target="_blank" rel="noopener noreferrer" className="px-4 py-2 rounded-full bg-gold-400 text-navy-950 text-xs font-semibold hover:bg-gold-300">
+                  YouTube
+                </a>
+                <a href={SOCIAL_LINKS.facebook} target="_blank" rel="noopener noreferrer" className="px-4 py-2 rounded-full border border-gold-400/40 text-gold-300 text-xs font-medium hover:bg-gold-400/10">
+                  Facebook
+                </a>
+                <a href={SOCIAL_LINKS.tiktok} target="_blank" rel="noopener noreferrer" className="px-4 py-2 rounded-full border border-gold-400/40 text-gold-300 text-xs font-medium hover:bg-gold-400/10">
+                  TikTok
+                </a>
+                <a href={SOCIAL_LINKS.instagram} target="_blank" rel="noopener noreferrer" className="px-4 py-2 rounded-full border border-gold-400/40 text-gold-300 text-xs font-medium hover:bg-gold-400/10">
+                  Instagram
+                </a>
+              </div>
+            </div>
+          ) : (
+            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
+              {publishedVideos.map((vid) => (
+                <div key={vid.id} className="editorial-card rounded-2xl overflow-hidden flex flex-col">
+                  {vid.thumbnail_url ? (
+                    <img src={vid.thumbnail_url} alt={vid.title} className="w-full h-48 object-cover" />
+                  ) : (
+                    <div className="w-full h-48 bg-navy-800 flex items-center justify-center">
+                      <Film className="w-10 h-10 text-gold-400/60" />
+                    </div>
+                  )}
+                  <div className="p-5 flex-1 flex flex-col justify-between">
+                    <div>
+                      <p className="text-[11px] uppercase tracking-widest text-gold-400">{vid.platform} · {vid.category}</p>
+                      <h3 className="font-serif text-lg text-ivory mt-1">{vid.title}</h3>
+                    </div>
+                    {isSafeHttpsUrl(vid.url) && (
+                      <a
+                        href={vid.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-gold-300 mt-4 hover:text-gold-400"
+                      >
+                        <span>{text.films.watchBtn}</span>
+                        <ExternalLink className="w-3.5 h-3.5" />
+                      </a>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* CREW / LEADERSHIP */}
+      <section id="crew" className="py-24 bg-navy-950 border-t border-white/5">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="max-w-2xl mb-14 space-y-3">
+            <p className="text-xs uppercase tracking-[0.24em] text-gold-400 font-medium">
+              {text.crew.eyebrow}
+            </p>
+            <h2 className="font-serif text-3xl sm:text-4xl font-semibold text-ivory">
+              {text.crew.title}
+            </h2>
+            <p className="text-mist leading-relaxed">{text.crew.subtitle}</p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+            {publishedCrew.map((member) => (
+              <div
+                key={member.id}
+                className="editorial-card editorial-card-hover rounded-2xl overflow-hidden grid sm:grid-cols-5"
+              >
+                <div className="sm:col-span-2 bg-navy-800 aspect-[4/5] sm:aspect-auto">
+                  {member.photo_url ? (
+                    <img
+                      src={member.photo_url}
+                      alt={member.name}
+                      className="w-full h-full object-cover object-top"
+                    />
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center text-gold-400/40">
+                      <Camera className="w-12 h-12" />
+                    </div>
+                  )}
+                </div>
+                <div className="sm:col-span-3 p-6 sm:p-8 flex flex-col justify-between">
+                  <div>
+                    <h3 className="font-serif text-2xl text-ivory">{member.name}</h3>
+                    <p className="text-xs font-semibold text-gold-300 mt-1.5 leading-relaxed">
+                      {lang === 'si' ? member.title_si : member.title_en}
+                    </p>
+                    <div className="flex flex-wrap gap-1.5 mt-4">
+                      {member.roles.map((r) => (
+                        <span
+                          key={r}
+                          className="px-2.5 py-0.5 rounded-full bg-gold-400/10 border border-gold-400/25 text-[11px] text-gold-300"
+                        >
+                          {r}
+                        </span>
+                      ))}
+                    </div>
+                    <p className="text-sm text-mist mt-4 leading-relaxed">
+                      {lang === 'si' ? member.bio_si : member.bio_en}
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-4 pt-6 mt-4 border-t border-white/10 text-xs text-ivory/85">
+                    {member.phone && (
+                      <a href={`tel:${member.phone.replace(/\s/g, '')}`} className="inline-flex items-center gap-1.5 hover:text-gold-300">
+                        <Phone className="w-3.5 h-3.5 text-gold-400" />
+                        <span>{member.phone}</span>
+                      </a>
+                    )}
+                    {member.instagram && (
+                      <a
+                        href={`https://www.instagram.com/${member.instagram.replace(/^@/, '')}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 hover:text-gold-300"
+                      >
+                        <Instagram className="w-3.5 h-3.5 text-gold-400" />
+                        <span>@{member.instagram.replace(/^@/, '')}</span>
+                      </a>
+                    )}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* REVIEWS */}
+      <section className="py-20 bg-navy-900 border-t border-white/5">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="max-w-2xl mb-10 space-y-3">
+            <p className="text-xs uppercase tracking-[0.24em] text-gold-400 font-medium">
+              {text.reviews.eyebrow}
+            </p>
+            <h2 className="font-serif text-3xl sm:text-4xl font-semibold text-ivory">
+              {text.reviews.title}
+            </h2>
+            <p className="text-mist">{text.reviews.subtitle}</p>
+          </div>
+
+          {approvedReviews.length === 0 ? (
+            <div className="editorial-card rounded-2xl p-8 text-center">
+              <p className="font-serif text-xl text-ivory mb-1">{text.reviews.emptyTitle}</p>
+              <p className="text-sm text-mist">{text.reviews.emptyDesc}</p>
+            </div>
+          ) : (
+            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {approvedReviews.map((rev) => (
+                <div key={rev.id} className="editorial-card rounded-2xl p-6 space-y-3">
+                  <div className="flex items-center gap-1 text-gold-400">
+                    {Array.from({ length: Math.min(5, Math.max(1, rev.rating)) }).map((_, i) => (
+                      <Star key={i} className="w-4 h-4 fill-current" />
+                    ))}
+                  </div>
+                  <p className="text-sm text-ivory/90 leading-relaxed">“{rev.comment}”</p>
+                  <div className="pt-3 border-t border-white/10">
+                    <p className="text-sm font-semibold text-ivory">{rev.client_name}</p>
+                    <p className="text-xs text-mist">{rev.event_type}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* AVAILABILITY CALENDAR & CATALOGUES */}
+      <section id="calendar" className="py-24 bg-navy-950 border-t border-white/5">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid lg:grid-cols-12 gap-10">
+          {/* Calendar */}
+          <div className="lg:col-span-6 space-y-6">
+            <div className="space-y-3">
+              <p className="text-xs uppercase tracking-[0.24em] text-gold-400 font-medium">
+                {text.calendar.eyebrow}
+              </p>
+              <h2 className="font-serif text-3xl font-semibold text-ivory">{text.calendar.title}</h2>
+              <p className="text-sm text-mist leading-relaxed">{text.calendar.subtitle}</p>
+            </div>
+
+            <div className="editorial-card rounded-2xl p-6 space-y-4">
+              {sortedAvailability.length === 0 ? (
+                <div className="text-center py-6 space-y-3">
+                  <CalendarIcon className="w-9 h-9 text-gold-400/70 mx-auto" />
+                  <p className="text-sm text-ivory/85">{text.calendar.emptyNote}</p>
+                </div>
+              ) : (
+                <div className="divide-y divide-white/10">
+                  {sortedAvailability.map((slot) => (
+                    <div key={slot.id} className="py-3 flex items-center justify-between gap-4 text-sm">
+                      <div>
+                        <p className="font-medium text-ivory">{formatDisplayDate(slot.event_date, lang)}</p>
+                        <p className="text-xs text-mist">{text.calendar[slot.slot]}</p>
+                      </div>
+                      <span
+                        className={`px-3 py-1 rounded-full text-xs font-semibold ${
+                          slot.status === 'booked'
+                            ? 'bg-red-500/15 text-red-300 border border-red-400/30'
+                            : slot.status === 'tentative'
+                            ? 'bg-amber-500/15 text-amber-300 border border-amber-400/30'
+                            : slot.status === 'unavailable'
+                            ? 'bg-slate-500/20 text-slate-300'
+                            : 'bg-emerald-500/15 text-emerald-300 border border-emerald-400/30'
+                        }`}
+                      >
+                        {text.calendar[slot.status]}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <a
+                href={buildWhatsAppUrl(
+                  WHATSAPP_MAIN,
+                  'Hello XPYLORA Production! Please confirm if your team is available on my event date.'
+                )}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-full bg-gold-400/15 border border-gold-400/40 text-gold-300 hover:bg-gold-400/25 text-sm font-medium transition-colors"
+              >
+                <MessageCircle className="w-4 h-4" />
+                <span>{text.calendar.checkBtn}</span>
+              </a>
+            </div>
+          </div>
+
+          {/* PDF Catalogues */}
+          <div id="catalogues" className="lg:col-span-6 space-y-6">
+            <div className="space-y-3">
+              <p className="text-xs uppercase tracking-[0.24em] text-gold-400 font-medium">
+                {text.catalogues.eyebrow}
+              </p>
+              <h2 className="font-serif text-3xl font-semibold text-ivory">{text.catalogues.title}</h2>
+              <p className="text-sm text-mist leading-relaxed">{text.catalogues.subtitle}</p>
+            </div>
+
+            <div className="space-y-4">
+              <div className="editorial-card editorial-card-hover rounded-2xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+                <div className="space-y-1.5">
+                  <h3 className="font-serif text-xl text-gold-300">{text.catalogues.weddingTitle}</h3>
+                  <p className="text-xs sm:text-sm text-mist leading-relaxed">{text.catalogues.weddingDesc}</p>
+                </div>
+                <a
+                  href="/catalogues/wedding.pdf"
+                  download="XPYLORA-Wedding-Collection-2027.pdf"
+                  className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-full bg-gold-400 text-navy-950 font-semibold text-xs shrink-0 hover:bg-gold-300 transition-colors"
+                >
+                  <Download className="w-4 h-4" />
+                  <span>{text.catalogues.downloadBtn}</span>
+                </a>
+              </div>
+
+              <div className="editorial-card editorial-card-hover rounded-2xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+                <div className="space-y-1.5">
+                  <h3 className="font-serif text-xl text-gold-300">{text.catalogues.eventsTitle}</h3>
+                  <p className="text-xs sm:text-sm text-mist leading-relaxed">{text.catalogues.eventsDesc}</p>
+                </div>
+                <a
+                  href="/catalogues/events.pdf"
+                  download="XPYLORA-General-Events-2027.pdf"
+                  className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-full bg-gold-400 text-navy-950 font-semibold text-xs shrink-0 hover:bg-gold-300 transition-colors"
+                >
+                  <Download className="w-4 h-4" />
+                  <span>{text.catalogues.downloadBtn}</span>
+                </a>
+              </div>
+
+              <p className="text-xs text-mist border-l-2 border-gold-400/50 pl-3.5 leading-relaxed">
+                {text.catalogues.confirmNote}
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* INQUIRY FORM */}
+      <section id="inquiry" className="py-24 bg-navy-900 border-t border-white/5">
+        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="text-center max-w-2xl mx-auto mb-12 space-y-3">
+            <p className="text-xs uppercase tracking-[0.24em] text-gold-400 font-medium">
+              {text.inquiry.eyebrow}
+            </p>
+            <h2 className="font-serif text-3xl sm:text-4xl font-semibold text-ivory">
+              {text.inquiry.title}
+            </h2>
+            <p className="text-sm text-mist leading-relaxed">{text.inquiry.subtitle}</p>
+          </div>
+
+          <div className="editorial-card rounded-3xl p-6 sm:p-10">
+            {submittedRef ? (
+              <div className="text-center py-8 space-y-5">
+                <CheckCircle2 className="w-14 h-14 text-emerald-400 mx-auto" />
+                <h3 className="font-serif text-2xl text-ivory">{text.inquiry.successTitle}</h3>
+                <p className="text-sm text-mist max-w-md mx-auto">{text.inquiry.successDesc}</p>
+                <div className="inline-block px-5 py-2.5 rounded-xl bg-navy-950 border border-gold-400/40 font-mono text-gold-300 text-lg">
+                  {submittedRef.code}
+                </div>
+                {!isSupabaseLive && (
+                  <p className="text-xs text-amber-300/90 max-w-md mx-auto">{text.inquiry.localNotice}</p>
+                )}
+                <div className="flex flex-wrap justify-center gap-3 pt-2">
+                  <a
+                    href={submittedRef.waUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2 px-6 py-3.5 rounded-full bg-emerald-500 text-navy-950 font-semibold text-sm hover:bg-emerald-400 transition-colors"
+                  >
+                    <MessageCircle className="w-4 h-4" />
+                    <span>{text.inquiry.whatsappOpenBtn}</span>
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => setSubmittedRef(null)}
+                    className="px-5 py-3.5 rounded-full border border-white/15 text-sm text-ivory hover:bg-white/5"
+                  >
+                    {lang === 'si' ? 'නව ඉල්ලීමක්' : 'Send Another Inquiry'}
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <form onSubmit={handleSubmit} className="space-y-6">
+                <div className="grid sm:grid-cols-2 gap-5">
+                  <div>
+                    <label className="block text-xs font-medium text-gold-300 mb-1.5">
+                      {text.inquiry.name} *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={form.name}
+                      onChange={(e) => setForm({ ...form, name: e.target.value })}
+                      className="w-full rounded-xl bg-navy-950/80 border border-white/15 px-4 py-3 text-sm text-ivory focus:border-gold-400 focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-gold-300 mb-1.5">
+                      {text.inquiry.phone} *
+                    </label>
+                    <input
+                      type="tel"
+                      required
+                      placeholder="070 688 8055"
+                      value={form.phone}
+                      onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                      className="w-full rounded-xl bg-navy-950/80 border border-white/15 px-4 py-3 text-sm text-ivory focus:border-gold-400 focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid sm:grid-cols-2 gap-5">
+                  <div>
+                    <label className="block text-xs font-medium text-gold-300 mb-1.5">
+                      {text.inquiry.email}
+                    </label>
+                    <input
+                      type="email"
+                      value={form.email}
+                      onChange={(e) => setForm({ ...form, email: e.target.value })}
+                      className="w-full rounded-xl bg-navy-950/80 border border-white/15 px-4 py-3 text-sm text-ivory focus:border-gold-400 focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-gold-300 mb-1.5">
+                      {text.inquiry.eventType} *
+                    </label>
+                    <select
+                      value={form.eventType}
+                      onChange={(e) => setForm({ ...form, eventType: e.target.value })}
+                      className="w-full rounded-xl bg-navy-950/80 border border-white/15 px-4 py-3 text-sm text-ivory focus:border-gold-400 focus:outline-none"
+                    >
+                      {EVENT_TYPE_OPTIONS.map((opt) => (
+                        <option key={opt} value={opt}>{opt}</option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div className="grid sm:grid-cols-3 gap-5">
+                  <div>
+                    <label className="block text-xs font-medium text-gold-300 mb-1.5">
+                      {text.inquiry.eventDate} *
+                    </label>
+                    <input
+                      type="date"
+                      required
+                      value={form.eventDate}
+                      onChange={(e) => setForm({ ...form, eventDate: e.target.value })}
+                      className="w-full rounded-xl bg-navy-950/80 border border-white/15 px-4 py-3 text-sm text-ivory focus:border-gold-400 focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-gold-300 mb-1.5">
+                      {text.inquiry.startTime}
+                    </label>
+                    <input
+                      type="time"
+                      value={form.startTime}
+                      onChange={(e) => setForm({ ...form, startTime: e.target.value })}
+                      className="w-full rounded-xl bg-navy-950/80 border border-white/15 px-4 py-3 text-sm text-ivory focus:border-gold-400 focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-gold-300 mb-1.5">
+                      {text.inquiry.duration}
+                    </label>
+                    <input
+                      type="text"
+                      value={form.duration}
+                      onChange={(e) => setForm({ ...form, duration: e.target.value })}
+                      placeholder="e.g. 6 hours / Full Day"
+                      className="w-full rounded-xl bg-navy-950/80 border border-white/15 px-4 py-3 text-sm text-ivory focus:border-gold-400 focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid sm:grid-cols-3 gap-5">
+                  <div className="sm:col-span-2">
+                    <label className="block text-xs font-medium text-gold-300 mb-1.5">
+                      {text.inquiry.location} *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={form.location}
+                      onChange={(e) => setForm({ ...form, location: e.target.value })}
+                      placeholder="e.g. Gampaha, Colombo, Kandy"
+                      className="w-full rounded-xl bg-navy-950/80 border border-white/15 px-4 py-3 text-sm text-ivory focus:border-gold-400 focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-gold-300 mb-1.5">
+                      {text.inquiry.guests}
+                    </label>
+                    <input
+                      type="text"
+                      value={form.guests}
+                      onChange={(e) => setForm({ ...form, guests: e.target.value })}
+                      placeholder="e.g. 150"
+                      className="w-full rounded-xl bg-navy-950/80 border border-white/15 px-4 py-3 text-sm text-ivory focus:border-gold-400 focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-gold-300 mb-2">
+                    {text.inquiry.servicesNeeded}
+                  </label>
+                  <div className="flex flex-wrap gap-2.5">
+                    {SERVICE_CHOICES.map((svc) => {
+                      const active = form.services.includes(svc);
+                      return (
+                        <button
+                          key={svc}
+                          type="button"
+                          onClick={() => toggleService(svc)}
+                          className={`px-4 py-2 rounded-full text-xs font-medium border transition-colors ${
+                            active
+                              ? 'bg-gold-400/20 border-gold-400 text-gold-300'
+                              : 'bg-navy-950/60 border-white/15 text-mist hover:text-ivory'
+                          }`}
+                        >
+                          {svc}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-gold-300 mb-1.5">
+                    {text.inquiry.notes}
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={form.notes}
+                    onChange={(e) => setForm({ ...form, notes: e.target.value })}
+                    className="w-full rounded-xl bg-navy-950/80 border border-white/15 px-4 py-3 text-sm text-ivory focus:border-gold-400 focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-gold-300 mb-1.5">
+                    {text.inquiry.attachment}
+                  </label>
+                  <label className="flex items-center gap-3 px-4 py-3 rounded-xl bg-navy-950/60 border border-dashed border-gold-400/35 cursor-pointer hover:border-gold-400 transition-colors">
+                    <Upload className="w-4 h-4 text-gold-400 shrink-0" />
+                    <span className="text-xs text-mist truncate">
+                      {attachmentName || (lang === 'si' ? 'රූපයක් හෝ PDF එකක් තෝරන්න (උපරිම 10 MB)' : 'Choose an image or PDF (max 10 MB)')}
+                    </span>
+                    <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={handleFileChange} className="hidden" />
+                  </label>
+                </div>
+
+                <label className="flex items-start gap-3 text-xs text-mist cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={form.consent}
+                    onChange={(e) => setForm({ ...form, consent: e.target.checked })}
+                    className="mt-0.5 accent-gold-400"
+                  />
+                  <span>{text.inquiry.consent}</span>
+                </label>
+
+                {formError && (
+                  <div className="flex items-center gap-2 p-3 rounded-xl bg-red-500/15 border border-red-400/40 text-red-200 text-xs">
+                    <AlertCircle className="w-4 h-4 shrink-0" />
+                    <span>{formError}</span>
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="w-full py-3.5 rounded-full bg-gold-400 text-navy-950 font-semibold text-sm hover:bg-gold-300 transition-colors shadow-gold disabled:opacity-60"
+                >
+                  {submitting ? text.inquiry.submitting : text.inquiry.submitBtn}
+                </button>
+              </form>
+            )}
+          </div>
+        </div>
+      </section>
+
+      {/* FAQ */}
+      <section id="faq" className="py-24 bg-navy-950 border-t border-white/5">
+        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="text-center max-w-2xl mx-auto mb-12 space-y-3">
+            <p className="text-xs uppercase tracking-[0.24em] text-gold-400 font-medium">
+              {text.faq.eyebrow}
+            </p>
+            <h2 className="font-serif text-3xl sm:text-4xl font-semibold text-ivory">
+              {text.faq.title}
+            </h2>
+            <p className="text-sm text-mist">{text.faq.subtitle}</p>
+          </div>
+
+          <div className="space-y-3">
+            {text.faq.items.map((item, idx) => {
+              const isOpen = openFaq === idx;
+              return (
+                <div key={idx} className="editorial-card rounded-2xl overflow-hidden">
+                  <button
+                    type="button"
+                    onClick={() => setOpenFaq(isOpen ? null : idx)}
+                    className="w-full px-6 py-4 flex items-center justify-between gap-4 text-left"
+                    aria-expanded={isOpen}
+                  >
+                    <span className="font-medium text-sm sm:text-base text-ivory">{item.q}</span>
+                    <ChevronDown
+                      className={`w-5 h-5 text-gold-400 shrink-0 transition-transform ${
+                        isOpen ? 'rotate-180' : ''
+                      }`}
+                    />
+                  </button>
+                  {isOpen && (
+                    <div className="px-6 pb-5 text-sm text-mist leading-relaxed border-t border-white/5 pt-3">
+                      {item.a}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      <Lightbox
+        items={visiblePortfolio}
+        activeIndex={lightboxIdx}
+        onClose={() => setLightboxIdx(null)}
+        onNavigate={(next) => setLightboxIdx(next)}
+      />
+    </main>
+  );
+};
