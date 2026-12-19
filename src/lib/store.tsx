@@ -199,8 +199,7 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           quotes,
           albums,
           teamAccess,
-        activityLog,
-          activityLog,
+         activityLog,
         })
       );
     } catch {
