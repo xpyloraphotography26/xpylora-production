@@ -180,3 +180,11 @@ export interface TeamAccessEntry {
   status: 'approved' | 'pending' | 'revoked';
   updated_at: string;
 }
+
+export interface ActivityLogEntry {
+  id: string;
+  action: string;
+  detail: string;
+  actor: string;
+  created_at: string;
+}
