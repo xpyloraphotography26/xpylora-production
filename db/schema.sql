@@ -1,0 +1,7 @@
+CREATE TABLE IF NOT EXISTS portfolio (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, category TEXT NOT NULL, image TEXT NOT NULL, published INTEGER NOT NULL DEFAULT 1, sort_order INTEGER NOT NULL DEFAULT 0);
+INSERT INTO portfolio(title,category,image,published,sort_order) SELECT 'A moment, forever','Wedding','/assets/wedding-close.webp',1,1 WHERE NOT EXISTS (SELECT 1 FROM portfolio);
+INSERT INTO portfolio(title,category,image,published,sort_order) SELECT 'A story together','Wedding','/assets/wedding-garden.webp',1,2 WHERE NOT EXISTS (SELECT 1 FROM portfolio WHERE image='/assets/wedding-garden.webp');
+INSERT INTO portfolio(title,category,image,published,sort_order) SELECT 'Traditions in bloom','Event','/assets/ceremony.webp',1,3 WHERE NOT EXISTS (SELECT 1 FROM portfolio WHERE image='/assets/ceremony.webp');
+INSERT INTO portfolio(title,category,image,published,sort_order) SELECT 'An offering of faith','Event','/assets/ritual.webp',1,4 WHERE NOT EXISTS (SELECT 1 FROM portfolio WHERE image='/assets/ritual.webp');
+INSERT INTO portfolio(title,category,image,published,sort_order) SELECT 'A night of light','Event','/assets/temple.webp',1,5 WHERE NOT EXISTS (SELECT 1 FROM portfolio WHERE image='/assets/temple.webp');
+INSERT INTO portfolio(title,category,image,published,sort_order) SELECT 'The spirit of celebration','Event','/assets/performance.webp',1,6 WHERE NOT EXISTS (SELECT 1 FROM portfolio WHERE image='/assets/performance.webp');
