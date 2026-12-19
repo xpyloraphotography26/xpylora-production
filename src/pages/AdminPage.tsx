@@ -19,6 +19,7 @@ import {
   Printer,
   AlertTriangle,
   LogOut,
+  Download,
 } from 'lucide-react';
 import { useStudio } from '../lib/store';
 import {
@@ -47,6 +48,7 @@ import {
   makeId,
 } from '../lib/utils';
 import { supabase } from '../lib/supabase';
+import { SEASONAL_MONTH_LABELS } from '../components/SeasonalEffects';
 
 type TabKey =
   | 'dashboard'
@@ -100,6 +102,31 @@ export const AdminPage: React.FC = () => {
   const [editingAlbum, setEditingAlbum] = useState<ClientAlbum | null>(null);
   const [editingTeam, setEditingTeam] = useState<TeamAccessEntry | null>(null);
   const [newPayment, setNewPayment] = useState({ amount: '', note: '' });
+  const [rawSelectedText, setRawSelectedText] = useState('');
+
+  const downloadSelectedTxt = (album: ClientAlbum) => {
+    const uniqueSorted = Array.from(
+      new Set((album.selected_filenames || []).map((f) => f.trim()).filter(Boolean))
+    ).sort((a, b) => a.localeCompare(b));
+    const header = [
+      `XPYLORA PRODUCTION — SELECTED ALBUM PHOTOS FOR PRINTING`,
+      `Album: ${album.title} (${album.slug})`,
+      `Client: ${album.client_name}`,
+      `Total Unique Photos: ${uniqueSorted.length}`,
+      `Generated: ${getColomboToday()}`,
+      `----------------------------------------`,
+    ].join('\n');
+    const content = uniqueSorted.length > 0 ? `${header}\n${uniqueSorted.join('\n')}\n` : `${header}\n(No files selected yet)\n`;
+    const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${album.slug}-selected-files.txt`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -365,6 +392,54 @@ export const AdminPage: React.FC = () => {
               ))}
             </div>
 
+            {/* Seasonal Monthly Effects Control */}
+            <div className="editorial-card rounded-2xl p-6 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <h3 className="font-serif text-xl text-gold-300">Seasonal Monthly Effects (මාස 12 Effect පාලනය)</h3>
+                  <p className="text-xs text-mist mt-0.5">
+                    Auto mode turns ON each month&apos;s theme on the 1st and OFF at month end (Asia/Colombo).
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {(['auto', 'on', 'off'] as const).map((m) => (
+                    <button
+                      key={m}
+                      type="button"
+                      onClick={() => studio.setSeasonal({ ...studio.seasonal, mode: m })}
+                      className={`px-3.5 py-1.5 rounded-full text-xs font-semibold uppercase border transition-colors ${
+                        studio.seasonal.mode === m
+                          ? 'bg-gold-400 text-navy-950 border-gold-300'
+                          : 'bg-navy-950/60 text-mist border-white/15 hover:text-ivory'
+                      }`}
+                    >
+                      {m}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="flex flex-col sm:flex-row sm:items-center gap-3 pt-2 border-t border-white/10">
+                <label className="text-xs text-gold-300 shrink-0">Preview / Lock Month (when ON):</label>
+                <select
+                  value={studio.seasonal.preview_month ?? ''}
+                  onChange={(e) =>
+                    studio.setSeasonal({
+                      ...studio.seasonal,
+                      preview_month: e.target.value ? Number(e.target.value) : null,
+                    })
+                  }
+                  className="rounded-lg bg-navy-950 border border-white/15 px-3 py-2 text-xs text-ivory"
+                >
+                  <option value="">Current Month (Auto)</option>
+                  {Object.entries(SEASONAL_MONTH_LABELS).map(([num, info]) => (
+                    <option key={num} value={num}>
+                      {num} — {info.en} ({info.effect})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
             <div className="editorial-card rounded-2xl p-6 text-xs sm:text-sm text-mist space-y-2">
               <p className="text-gold-300 font-semibold">Supabase Free Plan Storage Note</p>
               <p>
@@ -427,7 +502,7 @@ export const AdminPage: React.FC = () => {
                           </span>
                         </div>
                         <p className="font-serif text-lg text-ivory">{b.client_name}</p>
-                        <p className="text-xs text-mist">{b.event_type} · {b.event_date} · {b.location} · {b.phone}</p>
+                        <p className="text-xs text-mist">{b.event_type}{b.package_tier ? ` · ${b.package_tier}` : ''} · {b.event_date} · {b.location} · {b.phone}</p>
                         <p className="text-xs text-ivory/80">
                           Total: <strong>{formatLKR(b.total_amount)}</strong> · Paid:{' '}
                           <span className="text-emerald-300">{formatLKR(paid)}</span> · Balance:{' '}
@@ -795,6 +870,7 @@ export const AdminPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => {
+                  setRawSelectedText('');
                   const exp = new Date();
                   exp.setDate(exp.getDate() + 14);
                   setEditingAlbum({
@@ -827,10 +903,27 @@ export const AdminPage: React.FC = () => {
                     <div>
                       <p className="font-mono text-xs text-gold-400">{a.slug} · {a.status.toUpperCase()}</p>
                       <p className="font-medium text-ivory">{a.title} ({a.client_name})</p>
-                      <p className="text-xs text-mist">Expires: {a.expires_at} ({a.expiry_days}d) · Cap: {a.selection_cap} photos · ~{a.estimated_mb} MB</p>
+                      <p className="text-xs text-mist">Expires: {a.expires_at} ({a.expiry_days}d) · Selected: {new Set(a.selected_filenames || []).size} unique / Cap: {a.selection_cap} · ~{a.estimated_mb} MB</p>
                     </div>
                     <div className="flex gap-2">
-                      <button type="button" onClick={() => setEditingAlbum(a)} className="p-2 rounded-lg bg-white/10 text-ivory"><Pencil className="w-4 h-4" /></button>
+                      <button
+                        type="button"
+                        onClick={() => downloadSelectedTxt(a)}
+                        className="p-2 rounded-lg bg-gold-400/20 text-gold-300 hover:bg-gold-400/30"
+                        title="Download Selected Filenames (.txt, no duplicates)"
+                      >
+                        <Download className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setRawSelectedText((a.selected_filenames || []).join('\n'));
+                          setEditingAlbum(a);
+                        }}
+                        className="p-2 rounded-lg bg-white/10 text-ivory"
+                      >
+                        <Pencil className="w-4 h-4" />
+                      </button>
                       <button type="button" onClick={() => studio.deleteAlbum(a.id)} className="p-2 rounded-lg bg-red-500/15 text-red-300"><Trash2 className="w-4 h-4" /></button>
                     </div>
                   </div>
@@ -1179,8 +1272,26 @@ export const AdminPage: React.FC = () => {
                 </select>
               </label>
             </div>
+            <label className="block">
+              <span className="text-gold-300 block mb-1">Selected Print Filenames (1 per line — duplicates auto-removed)</span>
+              <textarea
+                rows={4}
+                value={rawSelectedText}
+                onChange={(e) => setRawSelectedText(e.target.value)}
+                placeholder="IMG_0012.jpg&#10;IMG_0045.jpg"
+                className="w-full rounded-lg bg-navy-950 border border-white/15 px-3 py-2 text-ivory font-mono text-[11px] focus:border-gold-400 focus:outline-none"
+              />
+            </label>
             <p className="text-[11px] text-amber-200/90">Note: PINs must be hashed server-side via Supabase / Cloudflare Pages Functions — never store plaintext PINs.</p>
-            <SaveButton onClick={() => { studio.upsertAlbum(editingAlbum); setEditingAlbum(null); }} />
+            <SaveButton
+              onClick={() => {
+                const uniqueFiles = Array.from(
+                  new Set(rawSelectedText.split(/[\r\n,]+/).map((s) => s.trim()).filter(Boolean))
+                ).sort((a, b) => a.localeCompare(b));
+                studio.upsertAlbum({ ...editingAlbum, selected_filenames: uniqueFiles });
+                setEditingAlbum(null);
+              }}
+            />
           </div>
         </Modal>
       )}

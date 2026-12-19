@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Camera,
   Film,
@@ -13,13 +13,14 @@ import {
   MapPin,
   Instagram,
   Phone,
-  Calendar as CalendarIcon,
   CheckCircle2,
   AlertCircle,
   ExternalLink,
   Star,
   Sparkles,
   Upload,
+  RotateCcw,
+  Printer,
 } from 'lucide-react';
 import { useStudio } from '../lib/store';
 import { t } from '../i18n/translations';
@@ -37,6 +38,7 @@ import {
 } from '../lib/utils';
 import { SOCIAL_LINKS } from '../data/seed';
 import { Lightbox } from '../components/Lightbox';
+import { MonthlyCalendar } from '../components/MonthlyCalendar';
 
 const SERVICE_ICONS = {
   photography: Camera,
@@ -53,11 +55,18 @@ const SERVICE_IMAGES: Record<string, string> = {
 };
 
 const HERO_SLIDES = [
-  { src: '/hero/banner-main.jpg', alt: 'XPYLORA Production official showcase banner', pos: 'object-center' },
-  { src: '/portfolio/s7.jpg', alt: 'Traditional Sri Lankan wedding couple portrait', pos: 'object-top' },
-  { src: '/portfolio/cultural-fire.jpg', alt: 'Cultural perahera fire performance coverage', pos: 'object-center' },
-  { src: '/portfolio/religious-katina.jpg', alt: 'Religious Katina ceremony coverage', pos: 'object-center' },
-  { src: '/portfolio/drone-aerial.jpg', alt: 'Aerial drone cinematography', pos: 'object-center' },
+  { src: '/hero/slide-1-brand.jpg', alt: 'XPYLORA Production official brand showcase' },
+  { src: '/hero/slide-2-photo.jpg', alt: 'Photography showcase — XPYLORA Production' },
+  { src: '/hero/slide-3-video.jpg', alt: 'Cinematography & videography — XPYLORA Production' },
+  { src: '/hero/slide-4-live.jpg', alt: 'Multi-camera live production & mixing' },
+  { src: '/hero/slide-5-drone.jpg', alt: 'Aerial drone cinematography' },
+];
+
+const PACKAGE_TIER_OPTIONS = [
+  'Silver Package',
+  'Gold Package',
+  'Platinum Package',
+  'Custom / Discuss on WhatsApp',
 ];
 
 const FILTER_CATEGORIES: Array<'all' | PortfolioCategory> = [
@@ -131,10 +140,6 @@ export const HomePage: React.FC = () => {
 
   const approvedReviews = useMemo(() => reviews.filter((r) => r.approved), [reviews]);
 
-  const sortedAvailability = useMemo(
-    () => [...availability].sort((a, b) => a.event_date.localeCompare(b.event_date)).slice(0, 12),
-    [availability]
-  );
 
   const minEventDate = useMemo(() => getColomboPlusDays(2), []);
 
@@ -142,12 +147,13 @@ export const HomePage: React.FC = () => {
   const [openFaq, setOpenFaq] = useState<number | null>(0);
 
   // Inquiry form state
-  const [form, setForm] = useState({
+  const initialFormState = {
     name: '',
     phone: '',
     email: '',
     eventType: 'Wedding Day',
     otherEventType: '',
+    packageTier: 'Gold Package',
     eventDate: '',
     startTime: '',
     duration: 'Full Day',
@@ -158,11 +164,139 @@ export const HomePage: React.FC = () => {
     deliverables: '',
     notes: '',
     consent: false,
-  });
+  };
+  const [form, setForm] = useState(initialFormState);
   const [attachmentName, setAttachmentName] = useState<string>('');
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [formError, setFormError] = useState<string>('');
-  const [submittedRef, setSubmittedRef] = useState<{ code: string; waUrl: string } | null>(null);
+  const [submittedRef, setSubmittedRef] = useState<{
+    code: string;
+    waUrl: string;
+    snapshot: {
+      name: string;
+      phone: string;
+      email: string;
+      eventType: string;
+      packageTier: string;
+      eventDate: string;
+      startTime: string;
+      duration: string;
+      location: string;
+      guests: string;
+      services: string[];
+      notes: string;
+      attachmentName: string;
+      createdAt: string;
+    };
+  } | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  const handleClearForm = () => {
+    setForm(initialFormState);
+    setAttachmentName('');
+    setFormError('');
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+
+  const handleDownloadInquiryPdf = (data: NonNullable<typeof submittedRef>) => {
+    const { code, snapshot } = data;
+    const esc = (s: string) =>
+      String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const origin = window.location.origin;
+    const html = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>XPYLORA Inquiry ${esc(code)}</title>
+<style>
+  body { font-family: Arial, sans-serif; color: #0f172a; margin: 0; padding: 32px; background: #fff; }
+  .header { display: flex; justify-content: space-between; align-items: center; border-bottom: 3px solid #D3AF70; padding-bottom: 18px; margin-bottom: 24px; }
+  .brand { display: flex; align-items: center; gap: 14px; }
+  .brand img { height: 52px; width: auto; background: #0B1A30; padding: 6px 10px; border-radius: 8px; }
+  .brand h1 { margin: 0; font-size: 20px; letter-spacing: 0.08em; color: #0B1A30; }
+  .brand p { margin: 3px 0 0; font-size: 11px; color: #475569; }
+  .ref-box { text-align: right; }
+  .ref-box .label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.14em; color: #926f34; font-weight: bold; }
+  .ref-box .code { font-family: monospace; font-size: 16px; font-weight: bold; color: #0B1A30; margin-top: 2px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px; }
+  .card { border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px 16px; background: #f8fafc; }
+  .card h3 { margin: 0 0 8px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.12em; color: #926f34; }
+  .row { font-size: 13px; margin: 4px 0; }
+  .row strong { color: #0f172a; }
+  .badge { display: inline-block; background: #0B1A30; color: #E5CA95; padding: 4px 10px; border-radius: 99px; font-size: 12px; font-weight: bold; }
+  .notes { border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px 16px; margin-top: 16px; font-size: 13px; white-space: pre-line; }
+  .footer { margin-top: 28px; padding-top: 14px; border-top: 1px solid #cbd5e1; font-size: 11px; color: #64748b; display: flex; justify-content: space-between; }
+  @media print { body { padding: 16px; } }
+</style>
+</head>
+<body>
+  <div class="header">
+    <div class="brand">
+      <img src="${origin}/brand/logo-white.png" alt="XPYLORA Logo" />
+      <div>
+        <h1>XPYLORA PRODUCTION</h1>
+        <p>Where Creativity Meets the Lens</p>
+        <p>Gampaha, Sri Lanka · Island-Wide Service</p>
+        <p>070 688 8055 / 071 035 7910 · xpyloraphotography26@gmail.com</p>
+      </div>
+    </div>
+    <div class="ref-box">
+      <div class="label">Quotation Request</div>
+      <div class="code">${esc(code)}</div>
+      <div style="font-size:11px;color:#64748b;margin-top:4px;">${esc(snapshot.createdAt)}</div>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <h3>Client Details</h3>
+      <div class="row"><strong>Name:</strong> ${esc(snapshot.name)}</div>
+      <div class="row"><strong>Phone:</strong> ${esc(snapshot.phone)}</div>
+      ${snapshot.email ? `<div class="row"><strong>Email:</strong> ${esc(snapshot.email)}</div>` : ''}
+    </div>
+    <div class="card">
+      <h3>Selected Package</h3>
+      <div class="row"><span class="badge">${esc(snapshot.packageTier)}</span></div>
+      <div class="row" style="margin-top:8px;"><strong>Event:</strong> ${esc(snapshot.eventType)}</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>Event Details</h3>
+    <div class="grid" style="margin-bottom:0;">
+      <div>
+        <div class="row"><strong>Event Date:</strong> ${esc(snapshot.eventDate)}</div>
+        <div class="row"><strong>Start Time:</strong> ${esc(snapshot.startTime || 'TBD')}</div>
+        <div class="row"><strong>Duration:</strong> ${esc(snapshot.duration)}</div>
+      </div>
+      <div>
+        <div class="row"><strong>Location:</strong> ${esc(snapshot.location)}</div>
+        ${snapshot.guests ? `<div class="row"><strong>Guests:</strong> ${esc(snapshot.guests)}</div>` : ''}
+        <div class="row"><strong>Services:</strong> ${esc(snapshot.services.join(', ') || 'To discuss')}</div>
+      </div>
+    </div>
+    ${snapshot.attachmentName ? `<div class="row" style="margin-top:8px;"><strong>Reference File:</strong> ${esc(snapshot.attachmentName)}</div>` : ''}
+  </div>
+
+  ${snapshot.notes ? `<div class="notes"><strong>Additional Notes:</strong>
+${esc(snapshot.notes)}</div>` : ''}
+
+  <div class="footer">
+    <span>Note: Submitting an inquiry does not automatically reserve a date. Final pricing & confirmation via WhatsApp (+94 70 688 8055).</span>
+    <span>xpyloraproduction.pages.dev</span>
+  </div>
+  <script>window.onload = function(){ setTimeout(function(){ window.print(); }, 250); };</script>
+</body>
+</html>`;
+    const win = window.open('', '_blank', 'width=900,height=700');
+    if (win) {
+      win.document.open();
+      win.document.write(html);
+      win.document.close();
+    } else {
+      window.print();
+    }
+  };
 
   const toggleService = (svc: string) => {
     setForm((prev) => ({
@@ -239,6 +373,7 @@ export const HomePage: React.FC = () => {
         phone: form.phone.trim(),
         email: form.email.trim() || undefined,
         event_type: finalEventType,
+        package_tier: form.packageTier,
         event_date: form.eventDate,
         start_time: form.startTime || 'TBD',
         duration: form.duration,
@@ -261,6 +396,7 @@ export const HomePage: React.FC = () => {
         `Name: ${form.name.trim()}`,
         `Phone: ${form.phone.trim()}`,
         `Event: ${finalEventType}`,
+        `Package: ${form.packageTier}`,
         `Date: ${form.eventDate}`,
         `Location: ${form.location.trim()}`,
         `Services: ${form.services.join(', ') || 'To discuss'}`,
@@ -273,6 +409,22 @@ export const HomePage: React.FC = () => {
       setSubmittedRef({
         code: refCode,
         waUrl: buildWhatsAppUrl(WHATSAPP_MAIN, waMessage),
+        snapshot: {
+          name: form.name.trim(),
+          phone: form.phone.trim(),
+          email: form.email.trim(),
+          eventType: finalEventType,
+          packageTier: form.packageTier,
+          eventDate: form.eventDate,
+          startTime: form.startTime || 'TBD',
+          duration: form.duration,
+          location: form.location.trim(),
+          guests: form.guests.trim(),
+          services: [...form.services],
+          notes: form.notes.trim(),
+          attachmentName,
+          createdAt: new Date().toLocaleDateString('en-GB'),
+        },
       });
     } catch {
       setFormError(text.inquiry.errorServer);
@@ -297,7 +449,7 @@ export const HomePage: React.FC = () => {
               alt={slide.alt}
               draggable={false}
               onContextMenu={(e) => e.preventDefault()}
-              className={`w-full h-full object-cover ${slide.pos} protected-photo`}
+              className="w-full h-full object-cover object-center protected-photo"
             />
             <div className="absolute inset-0 bg-gradient-to-r from-navy-950/95 via-navy-950/70 to-navy-950/20" />
             <div className="absolute inset-0 bg-gradient-to-t from-navy-900 via-transparent to-navy-950/55" />
@@ -631,6 +783,78 @@ export const HomePage: React.FC = () => {
         </div>
       </section>
 
+      {/* PORTFOLIO GALLERY (PLACED AT THE BOTTOM AS REQUESTED, RIGHT-CLICK PROTECTED) */}
+      <section id="portfolio" className="py-24 bg-navy-950 border-t border-white/5">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="max-w-2xl mb-10 space-y-3">
+            <p className="text-xs uppercase tracking-[0.24em] text-gold-400 font-medium">
+              {text.portfolio.eyebrow}
+            </p>
+            <h2 className="font-serif text-3xl sm:text-4xl font-semibold text-ivory">
+              {text.portfolio.title}
+            </h2>
+            <p className="text-mist">{text.portfolio.subtitle}</p>
+          </div>
+
+          <div className="flex flex-wrap gap-2 mb-10">
+            {FILTER_CATEGORIES.map((cat) => {
+              const active = activeCategory === cat;
+              return (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => setActiveCategory(cat)}
+                  className={`px-4 py-2 rounded-full text-xs sm:text-sm font-medium transition-all ${
+                    active
+                      ? 'bg-gold-400 text-navy-950 shadow-gold'
+                      : 'bg-navy-800/80 text-ivory/80 border border-white/10 hover:border-gold-400/40'
+                  }`}
+                >
+                  {text.portfolio.categories[cat]}
+                </button>
+              );
+            })}
+          </div>
+
+          {visiblePortfolio.length === 0 ? (
+            <div className="editorial-card rounded-2xl p-12 text-center">
+              <Camera className="w-10 h-10 text-gold-400/60 mx-auto mb-3" />
+              <p className="text-ivory/85 text-sm max-w-md mx-auto">{text.portfolio.empty}</p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+              {visiblePortfolio.map((item, idx) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setLightboxIdx(idx)}
+                  onContextMenu={(e) => e.preventDefault()}
+                  className="group relative rounded-2xl overflow-hidden bg-navy-800 border border-white/10 hover:border-gold-400/50 transition-all text-left aspect-[4/5] img-shield"
+                >
+                  <img
+                    src={item.image_url}
+                    alt={item.alt_text}
+                    loading="lazy"
+                    draggable={false}
+                    onContextMenu={(e) => e.preventDefault()}
+                    className="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-500 protected-photo"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-navy-950/90 via-navy-950/15 to-transparent opacity-90 group-hover:opacity-100 transition-opacity z-10" />
+                  <div className="absolute bottom-0 inset-x-0 p-5 z-20">
+                    <p className="text-[10px] uppercase tracking-[0.22em] text-gold-400 mb-1">
+                      {text.portfolio.categories[item.category]}
+                    </p>
+                    <p className="font-serif text-lg text-ivory">
+                      {lang === 'si' ? item.title_si : item.title_en}
+                    </p>
+                  </div>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
+
       {/* FILMS & REELS */}
       <section id="films" className="py-20 bg-navy-950 border-t border-white/5">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -711,37 +935,17 @@ export const HomePage: React.FC = () => {
               <p className="text-sm text-mist leading-relaxed">{text.calendar.subtitle}</p>
             </div>
 
-            <div className="editorial-card rounded-2xl p-6 space-y-4">
-              {sortedAvailability.length === 0 ? (
-                <div className="text-center py-6 space-y-3">
-                  <CalendarIcon className="w-9 h-9 text-gold-400/70 mx-auto" />
-                  <p className="text-sm text-ivory/85">{text.calendar.emptyNote}</p>
-                </div>
-              ) : (
-                <div className="divide-y divide-white/10">
-                  {sortedAvailability.map((slot) => (
-                    <div key={slot.id} className="py-3 flex items-center justify-between gap-4 text-sm">
-                      <div>
-                        <p className="font-medium text-ivory">{formatDisplayDate(slot.event_date, lang)}</p>
-                        <p className="text-xs text-mist">{text.calendar[slot.slot]}</p>
-                      </div>
-                      <span
-                        className={`px-3 py-1 rounded-full text-xs font-semibold ${
-                          slot.status === 'booked'
-                            ? 'bg-red-500/15 text-red-300 border border-red-400/30'
-                            : slot.status === 'tentative'
-                            ? 'bg-amber-500/15 text-amber-300 border border-amber-400/30'
-                            : slot.status === 'unavailable'
-                            ? 'bg-slate-500/20 text-slate-300'
-                            : 'bg-emerald-500/15 text-emerald-300 border border-emerald-400/30'
-                        }`}
-                      >
-                        {text.calendar[slot.status]}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              )}
+            <div className="editorial-card rounded-2xl p-6 space-y-5">
+              <MonthlyCalendar
+                slots={availability}
+                lang={lang}
+                selectedDate={form.eventDate}
+                onSelectDate={(iso) => {
+                  setForm((prev) => ({ ...prev, eventDate: iso }));
+                  const el = document.getElementById('inquiry');
+                  if (el) el.scrollIntoView({ behavior: 'smooth' });
+                }}
+              />
 
               <a
                 href={buildWhatsAppUrl(
@@ -843,7 +1047,15 @@ export const HomePage: React.FC = () => {
                   </a>
                   <button
                     type="button"
-                    onClick={() => setSubmittedRef(null)}
+                    onClick={() => handleDownloadInquiryPdf(submittedRef)}
+                    className="inline-flex items-center gap-2 px-6 py-3.5 rounded-full bg-gold-400 text-navy-950 font-semibold text-sm hover:bg-gold-300 transition-colors"
+                  >
+                    <Printer className="w-4 h-4" />
+                    <span>{lang === 'si' ? 'PDF එක Save කරන්න' : 'Download / Save PDF'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { setSubmittedRef(null); handleClearForm(); }}
                     className="px-5 py-3.5 rounded-full border border-white/15 text-sm text-ivory hover:bg-white/5"
                   >
                     {lang === 'si' ? 'නව ඉල්ලීමක්' : 'Send Another Inquiry'}
@@ -924,6 +1136,32 @@ export const HomePage: React.FC = () => {
                     />
                   </div>
                 )}
+
+                {/* Package Tier Selector */}
+                <div>
+                  <label className="block text-xs font-medium text-gold-300 mb-2">
+                    {lang === 'si' ? 'තෝරාගන්නා පැකේජය (Package Tier)' : 'Preferred Package Tier'}
+                  </label>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                    {PACKAGE_TIER_OPTIONS.map((tier) => {
+                      const active = form.packageTier === tier;
+                      return (
+                        <button
+                          key={tier}
+                          type="button"
+                          onClick={() => setForm({ ...form, packageTier: tier })}
+                          className={`px-3 py-2.5 rounded-xl text-xs font-semibold border transition-all text-center ${
+                            active
+                              ? 'bg-gold-400/20 border-gold-400 text-gold-300 shadow-sm'
+                              : 'bg-navy-950/60 border-white/15 text-mist hover:text-ivory hover:border-white/30'
+                          }`}
+                        >
+                          {tier.replace(' Package', '')}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
 
                 <div className="grid sm:grid-cols-3 gap-5">
                   <div>
@@ -1043,7 +1281,7 @@ export const HomePage: React.FC = () => {
                     <span className="text-xs text-mist truncate">
                       {attachmentName || (lang === 'si' ? 'රූපයක් හෝ PDF එකක් තෝරන්න (උපරිම 10 MB)' : 'Choose an image or PDF (max 10 MB)')}
                     </span>
-                    <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={handleFileChange} className="hidden" />
+                    <input ref={fileInputRef} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={handleFileChange} className="hidden" />
                   </label>
                 </div>
 
@@ -1064,13 +1302,23 @@ export const HomePage: React.FC = () => {
                   </div>
                 )}
 
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="w-full py-3.5 rounded-full bg-gold-400 text-navy-950 font-semibold text-sm hover:bg-gold-300 transition-colors shadow-gold disabled:opacity-60"
-                >
-                  {submitting ? text.inquiry.submitting : text.inquiry.submitBtn}
-                </button>
+                <div className="flex flex-col sm:flex-row gap-3">
+                  <button
+                    type="button"
+                    onClick={handleClearForm}
+                    className="sm:w-44 inline-flex items-center justify-center gap-2 py-3.5 px-5 rounded-full border border-white/20 bg-navy-950/60 text-ivory/85 hover:bg-white/10 hover:text-ivory font-medium text-sm transition-colors"
+                  >
+                    <RotateCcw className="w-4 h-4" />
+                    <span>{lang === 'si' ? 'පෝරමය මකන්න' : 'Clear Form'}</span>
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={submitting}
+                    className="flex-1 py-3.5 rounded-full bg-gold-400 text-navy-950 font-semibold text-sm hover:bg-gold-300 transition-colors shadow-gold disabled:opacity-60"
+                  >
+                    {submitting ? text.inquiry.submitting : text.inquiry.submitBtn}
+                  </button>
+                </div>
               </form>
             )}
           </div>
@@ -1120,77 +1368,6 @@ export const HomePage: React.FC = () => {
         </div>
       </section>
 
-      {/* PORTFOLIO GALLERY (PLACED AT THE BOTTOM AS REQUESTED, RIGHT-CLICK PROTECTED) */}
-      <section id="portfolio" className="py-24 bg-navy-950 border-t border-white/5">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="max-w-2xl mb-10 space-y-3">
-            <p className="text-xs uppercase tracking-[0.24em] text-gold-400 font-medium">
-              {text.portfolio.eyebrow}
-            </p>
-            <h2 className="font-serif text-3xl sm:text-4xl font-semibold text-ivory">
-              {text.portfolio.title}
-            </h2>
-            <p className="text-mist">{text.portfolio.subtitle}</p>
-          </div>
-
-          <div className="flex flex-wrap gap-2 mb-10">
-            {FILTER_CATEGORIES.map((cat) => {
-              const active = activeCategory === cat;
-              return (
-                <button
-                  key={cat}
-                  type="button"
-                  onClick={() => setActiveCategory(cat)}
-                  className={`px-4 py-2 rounded-full text-xs sm:text-sm font-medium transition-all ${
-                    active
-                      ? 'bg-gold-400 text-navy-950 shadow-gold'
-                      : 'bg-navy-800/80 text-ivory/80 border border-white/10 hover:border-gold-400/40'
-                  }`}
-                >
-                  {text.portfolio.categories[cat]}
-                </button>
-              );
-            })}
-          </div>
-
-          {visiblePortfolio.length === 0 ? (
-            <div className="editorial-card rounded-2xl p-12 text-center">
-              <Camera className="w-10 h-10 text-gold-400/60 mx-auto mb-3" />
-              <p className="text-ivory/85 text-sm max-w-md mx-auto">{text.portfolio.empty}</p>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-              {visiblePortfolio.map((item, idx) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setLightboxIdx(idx)}
-                  onContextMenu={(e) => e.preventDefault()}
-                  className="group relative rounded-2xl overflow-hidden bg-navy-800 border border-white/10 hover:border-gold-400/50 transition-all text-left aspect-[4/5] img-shield"
-                >
-                  <img
-                    src={item.image_url}
-                    alt={item.alt_text}
-                    loading="lazy"
-                    draggable={false}
-                    onContextMenu={(e) => e.preventDefault()}
-                    className="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-500 protected-photo"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-navy-950/90 via-navy-950/15 to-transparent opacity-90 group-hover:opacity-100 transition-opacity z-10" />
-                  <div className="absolute bottom-0 inset-x-0 p-5 z-20">
-                    <p className="text-[10px] uppercase tracking-[0.22em] text-gold-400 mb-1">
-                      {text.portfolio.categories[item.category]}
-                    </p>
-                    <p className="font-serif text-lg text-ivory">
-                      {lang === 'si' ? item.title_si : item.title_en}
-                    </p>
-                  </div>
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-      </section>
 
       <Lightbox
         items={visiblePortfolio}
