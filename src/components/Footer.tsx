@@ -20,13 +20,15 @@ export const Footer: React.FC = () => {
             <img
               src="/brand/logo-white.png"
               alt="XPYLORA Production"
-              className="h-14 w-auto object-contain"
+              draggable={false}
+              onContextMenu={(e) => e.preventDefault()}
+              className="h-14 w-auto object-contain protected-photo"
             />
             <p className="text-xs uppercase tracking-[0.22em] text-gold-400">{text.brandTagline}</p>
             <p className="text-sm text-mist leading-relaxed">{text.footer.desc}</p>
           </div>
 
-          {/* Quick Links */}
+          {/* Quick Links (No public Admin link) */}
           <div>
             <h3 className="text-sm font-semibold uppercase tracking-widest text-gold-400 mb-4">
               {text.footer.quickLinks}
@@ -38,7 +40,6 @@ export const Footer: React.FC = () => {
               <li><a href="/#calendar" className="hover:text-gold-300 transition-colors">{text.nav.calendar}</a></li>
               <li><a href="/#catalogues" className="hover:text-gold-300 transition-colors">{text.nav.catalogues}</a></li>
               <li><Link to="/albums" className="hover:text-gold-300 transition-colors">{text.nav.albums}</Link></li>
-              <li><Link to="/admin" className="hover:text-gold-300 transition-colors">{text.nav.admin}</Link></li>
             </ul>
           </div>
 
