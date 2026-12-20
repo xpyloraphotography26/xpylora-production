@@ -13,19 +13,10 @@ export interface CompressedImageResult {
   originalSize: number;
   compressedSize: number;
   savedPct: number;
+  format: 'webp' | 'jpeg';
 }
 
-/**
- * Compresses an image file client-side via HTML5 Canvas to stay well within
- * Supabase Free 1 GB storage limits and keep page loads fast on Sri Lankan mobile data.
- */
-export async function compressImageFile(
-  file: File,
-  maxWidth = 1400,
-  quality = 0.78
-): Promise<CompressedImageResult> {
-  const originalSize = file.size;
-
+async function renderImageToCanvas(file: File, maxWidth: number): Promise<HTMLCanvasElement> {
   const dataSrc = await new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result || ''));
@@ -50,6 +41,51 @@ export async function compressImageFile(
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Canvas unavailable');
   ctx.drawImage(img, 0, 0, w, h);
+  return canvas;
+}
+
+/**
+ * Converts any image file client-side directly into WebP via HTML5 Canvas.
+ * Ideal for fast mobile loading and keeping Supabase Free 1 GB storage minimal.
+ */
+export async function convertImageToWebP(
+  file: File,
+  maxWidth = 1400,
+  quality = 0.82
+): Promise<CompressedImageResult> {
+  const originalSize = file.size;
+  const canvas = await renderImageToCanvas(file, maxWidth);
+
+  const outputMime = 'image/webp';
+  const dataUrl = canvas.toDataURL(outputMime, quality);
+  const blob = await new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob(
+      (b) => (b ? resolve(b) : reject(new Error('WebP conversion failed'))),
+      outputMime,
+      quality
+    );
+  });
+
+  const safeBase = file.name.replace(/\.[^.]+$/, '').replace(/[^a-zA-Z0-9_-]/g, '_');
+  const outFile = new File([blob], `${safeBase}.webp`, { type: outputMime });
+  const compressedSize = outFile.size;
+  const savedPct =
+    originalSize > 0 ? Math.max(0, Math.round(((originalSize - compressedSize) / originalSize) * 100)) : 0;
+
+  return { file: outFile, dataUrl, originalSize, compressedSize, savedPct, format: 'webp' };
+}
+
+/**
+ * Compresses an image file client-side via HTML5 Canvas to stay well within
+ * Supabase Free 1 GB storage limits and keep page loads fast on Sri Lankan mobile data.
+ */
+export async function compressImageFile(
+  file: File,
+  maxWidth = 1400,
+  quality = 0.78
+): Promise<CompressedImageResult> {
+  const originalSize = file.size;
+  const canvas = await renderImageToCanvas(file, maxWidth);
 
   const outputMime = 'image/jpeg';
   const dataUrl = canvas.toDataURL(outputMime, quality);
@@ -67,7 +103,7 @@ export async function compressImageFile(
   const savedPct =
     originalSize > 0 ? Math.max(0, Math.round(((originalSize - compressedSize) / originalSize) * 100)) : 0;
 
-  return { file: outFile, dataUrl, originalSize, compressedSize, savedPct };
+  return { file: outFile, dataUrl, originalSize, compressedSize, savedPct, format: 'jpeg' };
 }
 
 export interface UploadResult {
@@ -94,14 +130,14 @@ export async function uploadStudioImage(
     };
   }
 
-  const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg';
+  const ext = file.name.split('.').pop()?.toLowerCase() || 'webp';
   const path = `${folder}/${Date.now()}_${Math.random().toString(36).slice(2, 7)}.${ext}`;
 
   try {
     const { error } = await supabase.storage.from('studio-media').upload(path, file, {
       cacheControl: '31536000',
       upsert: false,
-      contentType: file.type || 'image/jpeg',
+      contentType: file.type || 'image/webp',
     });
 
     if (error) {

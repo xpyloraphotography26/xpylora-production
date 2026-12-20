@@ -109,3 +109,37 @@ export function generateReferenceCode(): string {
   const rand = Math.random().toString(36).substring(2, 6).toUpperCase();
   return `XPY-${d}-${rand}`;
 }
+
+export type DetectedVideoPlatform = 'youtube' | 'facebook' | 'tiktok' | 'instagram' | 'drive' | 'direct';
+
+/**
+ * Automatically detects the video platform from any pasted link,
+ * including Google Drive shared links and direct .mp4/.webm files.
+ */
+export function detectVideoPlatform(url: string): DetectedVideoPlatform {
+  const lower = String(url || '').trim().toLowerCase();
+  if (lower.includes('drive.google.com') || lower.includes('docs.google.com/file')) return 'drive';
+  if (lower.includes('youtube.com') || lower.includes('youtu.be')) return 'youtube';
+  if (lower.includes('tiktok.com')) return 'tiktok';
+  if (lower.includes('instagram.com') || lower.includes('instagr.am')) return 'instagram';
+  if (lower.includes('facebook.com') || lower.includes('fb.watch') || lower.includes('fb.com')) return 'facebook';
+  if (/\.(mp4|webm|mov|m4v)(\?|$)/i.test(lower)) return 'direct';
+  return 'youtube';
+}
+
+/**
+ * Converts a Google Drive share/view link into an embeddable /preview URL.
+ * Supports: /file/d/<ID>/view, /file/d/<ID>/edit, ?id=<ID>, /open?id=<ID>
+ */
+export function toGoogleDrivePreviewUrl(url: string): string | null {
+  const s = String(url || '').trim();
+  const matchFile = s.match(/\/file\/d\/([a-zA-Z0-9_-]+)/);
+  if (matchFile && matchFile[1]) {
+    return `https://drive.google.com/file/d/${matchFile[1]}/preview`;
+  }
+  const matchId = s.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+  if (matchId && matchId[1]) {
+    return `https://drive.google.com/file/d/${matchId[1]}/preview`;
+  }
+  return null;
+}
