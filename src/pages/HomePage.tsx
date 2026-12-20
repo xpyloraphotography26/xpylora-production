@@ -623,10 +623,7 @@ ${esc(snapshot.notes)}</div>` : ''}
                           className="w-full h-full object-contain protected-photo transition-transform duration-300 group-hover:scale-[1.03]"
                         />
                         <div className="absolute inset-0 z-10" aria-hidden="true" />
-                        <span className="absolute bottom-2.5 right-2.5 z-20 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-navy-950/85 border border-gold-400/40 text-gold-300 text-[11px] font-medium shadow">
-                          <ZoomIn className="w-3.5 h-3.5" />
-                          <span>{lang === 'si' ? 'විශාල කරන්න' : 'Zoom'}</span>
-                        </span>
+
                       </button>
                     )}
                     <div className={isSingle ? 'md:col-span-6 lg:col-span-7 space-y-4' : 'space-y-2 flex-1 flex flex-col'}>
@@ -665,7 +662,9 @@ ${esc(snapshot.notes)}</div>` : ''}
                             rel="noopener noreferrer"
                             className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full border border-emerald-400/40 bg-emerald-500/10 text-emerald-300 font-semibold text-xs sm:text-sm hover:bg-emerald-500/20 transition-colors"
                           >
-                            <MessageCircle className="w-4 h-4" />
+                            <svg className="w-4 h-4 fill-current shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                              <path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2 22l5.25-1.38a9.86 9.86 0 0 0 4.79 1.22h.01c5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.82 9.82 0 0 0 12.04 2Zm5.8 14.12c-.24.68-1.42 1.3-1.95 1.38-.5.08-1.13.11-1.82-.11-.42-.13-.96-.31-1.65-.61-2.9-1.25-4.79-4.17-4.93-4.36-.15-.19-1.18-1.57-1.18-2.99 0-1.42.74-2.12 1-2.41.26-.29.57-.36.76-.36.19 0 .38 0 .55.01.18.01.41-.07.64.49.24.58.82 2 .89 2.15.07.15.12.32.02.51-.09.19-.14.31-.29.48-.15.17-.31.38-.44.51-.15.15-.3.3-.13.6.17.29.76 1.25 1.63 2.02 1.12 1 2.06 1.31 2.35 1.46.29.15.46.12.63-.07.17-.19.72-.84.91-1.13.19-.29.38-.24.65-.14.26.1 1.68.79 1.97.94.29.14.48.22.55.34.07.12.07.69-.17 1.37Z" />
+                            </svg>
                             <span>WhatsApp</span>
                           </a>
                         </div>
