@@ -56,6 +56,25 @@
   -webkit-touch-callout: none;
 }
 
+@keyframes xpy-marquee {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.xpy-marquee-track {
+  display: flex;
+  width: max-content;
+  animation: xpy-marquee 26s linear infinite;
+}
+
+.xpy-marquee-track.is-paused {
+  animation-play-state: paused;
+}
+
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;

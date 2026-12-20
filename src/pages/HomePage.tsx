@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Camera, Film, Plane, Radio, ArrowRight, ChevronLeft, ChevronRight, MessageCircle, Download, ChevronDown, MapPin, Instagram, Phone, CheckCircle2, AlertCircle, ExternalLink, Star, Sparkles, Upload, RotateCcw, Printer, X } from 'lucide-react';
+import { Camera, Film, Plane, Radio, ArrowRight, ChevronLeft, ChevronRight, MessageCircle, Download, ChevronDown, MapPin, Instagram, Phone, CheckCircle2, AlertCircle, ExternalLink, Star, Sparkles, Upload, RotateCcw, Printer, X, ZoomIn, ZoomOut } from 'lucide-react';
 import { useStudio } from '../lib/store';
 import { t } from '../i18n/translations';
 import { PortfolioCategory } from '../types';
@@ -19,6 +19,7 @@ import { SOCIAL_LINKS } from '../data/seed';
 import { Lightbox } from '../components/Lightbox';
 import { MonthlyCalendar } from '../components/MonthlyCalendar';
 import { ReelsCarousel } from '../components/ReelsCarousel';
+import { AnnouncementBar } from '../components/AnnouncementBar';
 
 const SERVICE_ICONS = {
   photography: Camera,
@@ -40,8 +41,6 @@ const HERO_SLIDES = [
   { base: '/hero/slide-3-drone',    alt: 'Drone photography Sri Lanka — XPYLORA Production' },
   { base: '/hero/slide-4-live',     alt: 'Multi-camera live production & broadcasting' },
   { base: '/hero/slide-5-gear',     alt: 'Sony Alpha cameras & DJI Ronin cinema gear — XPYLORA Production' },
-  { base: '/hero/slide-6-wedding2', alt: 'Traditional Sri Lankan wedding couple — XPYLORA Production' },
-  { base: '/hero/slide-7-katina',   alt: 'Buddhist Katina Pinkama ceremony coverage — XPYLORA Production' },
 ];
 
 const PACKAGE_TIER_OPTIONS = [
@@ -97,6 +96,20 @@ export const HomePage: React.FC = () => {
   // Portfolio filtering & lightbox
   const [activeCategory, setActiveCategory] = useState<'all' | PortfolioCategory>('all');
   const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
+  const [offerLightbox, setOfferLightbox] = useState<{ src: string; alt: string } | null>(null);
+  const [offerZoom, setOfferZoom] = useState(1);
+
+  useEffect(() => {
+    if (!offerLightbox) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setOfferLightbox(null);
+        setOfferZoom(1);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [offerLightbox]);
 
   const visiblePortfolio = useMemo(() => {
     const pub = portfolio.filter((p) => p.published).sort((a, b) => a.sort_order - b.sort_order);
@@ -539,45 +552,100 @@ ${esc(snapshot.notes)}</div>` : ''}
 
       {/* ACTIVE OFFERS */}
       {activeOffers.length > 0 && (
-        <section className="py-10 bg-navy-950 border-y border-gold-400/20">
+        <section className="py-12 bg-navy-950 border-y border-gold-400/20">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="flex items-center gap-2 text-gold-400 text-xs uppercase tracking-[0.22em] mb-4">
+            <div className="flex items-center gap-2 text-gold-400 text-xs uppercase tracking-[0.22em] mb-5">
               <Sparkles className="w-4 h-4" />
               <span>{text.offers.eyebrow}</span>
             </div>
-            <div className="grid md:grid-cols-2 gap-6">
-              {activeOffers.map((offer) => (
-                <div key={offer.id} className="editorial-card rounded-2xl p-6 flex flex-col sm:flex-row gap-5">
-                  {offer.image_url && (
-                    <img
-                      src={offer.image_url}
-                      alt={lang === 'si' ? offer.title_si : offer.title_en}
-                      draggable={false}
-                      onContextMenu={(e) => e.preventDefault()}
-                      className="w-full sm:w-44 aspect-square sm:aspect-auto sm:h-44 object-contain bg-navy-950/70 border border-white/10 rounded-xl shrink-0 protected-photo"
-                    />
-                  )}
-                  <div className="space-y-2">
-                    {offer.highlight_tag && (
-                      <span className="inline-block px-2.5 py-0.5 rounded-full bg-gold-400/20 text-gold-300 text-xs font-semibold">
-                        {offer.highlight_tag}
-                      </span>
+            <div className={activeOffers.length === 1 ? 'grid grid-cols-1' : 'grid md:grid-cols-2 gap-6'}>
+              {activeOffers.map((offer) => {
+                const isSingle = activeOffers.length === 1;
+                const offerTitle = lang === 'si' ? offer.title_si : offer.title_en;
+                const offerDesc = lang === 'si' ? offer.description_si : offer.description_en;
+                return (
+                  <div
+                    key={offer.id}
+                    className={`editorial-card rounded-2xl border border-gold-400/20 ${
+                      isSingle
+                        ? 'p-6 sm:p-8 lg:p-10 grid md:grid-cols-12 gap-6 lg:gap-10 items-center'
+                        : 'p-6 flex flex-col sm:flex-row gap-5'
+                    }`}
+                  >
+                    {offer.image_url && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setOfferZoom(1);
+                          setOfferLightbox({ src: offer.image_url!, alt: offerTitle });
+                        }}
+                        onContextMenu={(e) => e.preventDefault()}
+                        className={`relative group rounded-xl overflow-hidden bg-navy-950/80 border border-white/15 img-shield shrink-0 cursor-zoom-in ${
+                          isSingle
+                            ? 'md:col-span-5 lg:col-span-4 w-full aspect-square sm:aspect-[4/3] md:aspect-square max-h-[380px] mx-auto'
+                            : 'w-full sm:w-44 aspect-square sm:h-44'
+                        }`}
+                        aria-label={lang === 'si' ? 'පෝස්ටරය විශාල කර බලන්න' : 'Zoom offer poster'}
+                      >
+                        <img
+                          src={offer.image_url}
+                          alt={offerTitle}
+                          draggable={false}
+                          onContextMenu={(e) => e.preventDefault()}
+                          className="w-full h-full object-contain protected-photo transition-transform duration-300 group-hover:scale-[1.03]"
+                        />
+                        <div className="absolute inset-0 z-10" aria-hidden="true" />
+                        <span className="absolute bottom-2.5 right-2.5 z-20 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-navy-950/85 border border-gold-400/40 text-gold-300 text-[11px] font-medium shadow">
+                          <ZoomIn className="w-3.5 h-3.5" />
+                          <span>{lang === 'si' ? 'විශාල කරන්න' : 'Zoom'}</span>
+                        </span>
+                      </button>
                     )}
-                    <h3 className="font-serif text-xl text-ivory">
-                      {lang === 'si' ? offer.title_si : offer.title_en}
-                    </h3>
-                    <p className="text-sm text-mist leading-relaxed">
-                      {lang === 'si' ? offer.description_si : offer.description_en}
-                    </p>
-                    {offer.end_date && (
-                      <p className="text-xs text-gold-400/90">
-                        {lang === 'si' ? 'වලංගු අවසන් දිනය: ' : 'Valid until: '}
-                        {formatDisplayDate(offer.end_date, lang)}
+                    <div className={isSingle ? 'md:col-span-7 lg:col-span-8 space-y-4' : 'space-y-2'}>
+                      {offer.highlight_tag && (
+                        <span className="inline-block px-3 py-1 rounded-full bg-gold-400/20 border border-gold-400/35 text-gold-300 text-xs font-semibold">
+                          {offer.highlight_tag}
+                        </span>
+                      )}
+                      <h3 className={`font-serif text-ivory ${isSingle ? 'text-2xl sm:text-3xl lg:text-4xl leading-tight' : 'text-xl'}`}>
+                        {offerTitle}
+                      </h3>
+                      <p className={`text-mist leading-relaxed ${isSingle ? 'text-sm sm:text-base max-w-2xl' : 'text-sm'}`}>
+                        {offerDesc}
                       </p>
-                    )}
+                      {offer.end_date && (
+                        <p className="text-xs sm:text-sm text-gold-400/95 font-medium">
+                          {lang === 'si' ? 'වලංගු අවසන් දිනය: ' : 'Valid until: '}
+                          {formatDisplayDate(offer.end_date, lang)}
+                        </p>
+                      )}
+                      {isSingle && (
+                        <div className="flex flex-wrap items-center gap-3 pt-2">
+                          <a
+                            href="#inquiry"
+                            className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-gold-400 text-navy-950 font-semibold text-xs sm:text-sm hover:bg-gold-300 transition-colors"
+                          >
+                            <span>{lang === 'si' ? 'දැන් වෙන්කරන්න' : 'Book This Offer'}</span>
+                            <ArrowRight className="w-4 h-4" />
+                          </a>
+                          <a
+                            href={buildWhatsAppUrl(
+                              WHATSAPP_MAIN,
+                              `Hello XPYLORA PRODUCTION! I would like to inquire about the offer: ${offerTitle}`
+                            )}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full border border-emerald-400/40 bg-emerald-500/10 text-emerald-300 font-semibold text-xs sm:text-sm hover:bg-emerald-500/20 transition-colors"
+                          >
+                            <MessageCircle className="w-4 h-4" />
+                            <span>WhatsApp</span>
+                          </a>
+                        </div>
+                      )}
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         </section>
@@ -647,6 +715,9 @@ ${esc(snapshot.notes)}</div>` : ''}
           </p>
         </div>
       </section>
+
+      {/* SCROLLING ANNOUNCEMENT TICKER DIRECTLY ABOVE CREW */}
+      <AnnouncementBar />
 
       {/* CREW / LEADERSHIP (STATIC, NO ZOOM, NO RIGHT-CLICK DOWNLOAD) */}
       <section id="crew" className="py-24 bg-navy-950 border-t border-white/5">
@@ -1399,6 +1470,85 @@ ${esc(snapshot.notes)}</div>` : ''}
         </div>
       </section>
 
+
+      {/* PROTECTED ZOOMABLE OFFER POSTER LIGHTBOX */}
+      {offerLightbox && (
+        <div
+          className="fixed inset-0 z-[100] bg-navy-950/95 backdrop-blur-md flex flex-col items-center justify-center p-4 img-shield"
+          onClick={() => {
+            setOfferLightbox(null);
+            setOfferZoom(1);
+          }}
+          onContextMenu={(e) => e.preventDefault()}
+          role="dialog"
+          aria-modal="true"
+          aria-label={offerLightbox.alt}
+        >
+          <div
+            className="flex items-center gap-2 mb-4 bg-navy-900/90 border border-gold-400/30 rounded-full px-3 py-1.5 z-20"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={() => setOfferZoom((z) => Math.max(0.75, +(z - 0.25).toFixed(2)))}
+              className="p-1.5 rounded-full text-ivory hover:bg-white/10"
+              aria-label="Zoom out"
+            >
+              <ZoomOut className="w-4 h-4" />
+            </button>
+            <span className="text-xs font-mono text-gold-300 min-w-[3.2rem] text-center">
+              {Math.round(offerZoom * 100)}%
+            </span>
+            <button
+              type="button"
+              onClick={() => setOfferZoom((z) => Math.min(3, +(z + 0.25).toFixed(2)))}
+              className="p-1.5 rounded-full text-ivory hover:bg-white/10"
+              aria-label="Zoom in"
+            >
+              <ZoomIn className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setOfferZoom(1)}
+              className="p-1.5 rounded-full text-mist hover:text-ivory hover:bg-white/10"
+              aria-label="Reset zoom"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setOfferLightbox(null);
+                setOfferZoom(1);
+              }}
+              className="p-1.5 rounded-full text-gold-300 hover:bg-gold-400/20 ml-1"
+              aria-label="Close"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          <div
+            className="relative max-w-[92vw] max-h-[82vh] overflow-auto rounded-2xl border border-gold-400/25 bg-navy-900/60 p-2 flex items-center justify-center"
+            onClick={(e) => e.stopPropagation()}
+            onContextMenu={(e) => e.preventDefault()}
+          >
+            <img
+              src={offerLightbox.src}
+              alt={offerLightbox.alt}
+              draggable={false}
+              onContextMenu={(e) => e.preventDefault()}
+              style={{ transform: `scale(${offerZoom})`, transformOrigin: 'center center' }}
+              className="max-w-full max-h-[76vh] object-contain transition-transform duration-200 protected-photo"
+            />
+            <div className="absolute inset-0 z-10 pointer-events-auto" onContextMenu={(e) => e.preventDefault()} aria-hidden="true" />
+          </div>
+
+          <p className="mt-3 text-xs text-mist/80 text-center">
+            {offerLightbox.alt}
+          </p>
+        </div>
+      )}
 
       <Lightbox
         items={visiblePortfolio}
