@@ -426,28 +426,46 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   }, [applyRemoteKey]);
 
   const pushAllToCloud = useCallback(async (): Promise<boolean> => {
-    if (!supabase) return false;
+    if (!supabase) {
+      setSyncStatus('local');
+      setSyncError('Supabase env variables are missing on this deployment.');
+      return false;
+    }
     try {
       const { data: sessionData } = await supabase.auth.getSession();
       const user = sessionData?.session?.user;
       if (!user) {
-        setSyncError('Please sign in first to push data to cloud.');
+        setSyncStatus('error');
+        setSyncError('No active Supabase session. Please sign in again.');
         return false;
       }
       setSyncStatus('syncing');
       const now = new Date().toISOString();
       const actor = user.email || 'admin';
       const cur = latestRef.current;
-      const rows = (Object.keys(cur) as SyncKey[]).map((key) => ({
-        key,
-        value: cur[key],
-        updated_at: now,
-        updated_by: actor,
-      }));
-      const { error } = await supabase.from('studio_sync').upsert(rows, { onConflict: 'key' });
-      if (error) {
+      const keys = Object.keys(cur) as SyncKey[];
+      const failures: string[] = [];
+
+      for (const key of keys) {
+        const { error } = await supabase
+          .from('studio_sync')
+          .upsert(
+            {
+              key,
+              value: cur[key],
+              updated_at: now,
+              updated_by: actor,
+            },
+            { onConflict: 'key' }
+          );
+        if (error) {
+          failures.push(`${key}: ${error.message}`);
+        }
+      }
+
+      if (failures.length > 0) {
         setSyncStatus('error');
-        setSyncError(error.message);
+        setSyncError(failures.join(' | '));
         return false;
       }
       setSyncStatus('live');

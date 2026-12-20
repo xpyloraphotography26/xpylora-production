@@ -683,8 +683,6 @@ export const AdminPage: React.FC = () => {
                   const ok = await studio.pushAllToCloud();
                   if (ok) {
                     window.alert('Synced! All local data is now pushed live to Supabase.');
-                  } else {
-                    window.alert('Could not push to cloud. Please check Supabase login & 003_live_sync.sql.');
                   }
                 }}
                 className="px-3 py-1 rounded-full border border-gold-400/40 bg-gold-400/10 text-gold-300 text-xs font-medium hover:bg-gold-400/20"
@@ -702,6 +700,23 @@ export const AdminPage: React.FC = () => {
             </button>
           </div>
         </div>
+
+        {/* Visible Sync Error Banner (readable on Mobile & Desktop) */}
+        {studio.syncStatus === 'error' && studio.syncError && (
+          <div className="rounded-xl border border-rose-400/40 bg-rose-500/10 p-3.5 text-xs text-rose-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="break-words">
+              <strong className="text-rose-300">Sync Error Details: </strong>
+              <span className="font-mono text-[11px]">{studio.syncError}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => void studio.pullAllFromCloud()}
+              className="shrink-0 px-3 py-1 rounded-full bg-rose-500/20 border border-rose-400/40 text-rose-100 hover:bg-rose-500/30"
+            >
+              Retry Sync
+            </button>
+          </div>
+        )}
 
         {/* Navigation Tabs */}
         <div className="flex flex-nowrap overflow-x-auto sm:flex-wrap gap-2 pb-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
