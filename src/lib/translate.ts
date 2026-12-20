@@ -49,7 +49,7 @@ export function extractYouTubeThumbnail(url: string): string | null {
       }
     }
     if (videoId && /^[a-zA-Z0-9_-]{6,15}$/.test(videoId)) {
-      return `https://img.youtube.com/vi/${videoId}/hqdefault.jpg`;
+      return `https://img.youtube.com/vi/${videoId}/maxresdefault.jpg`;
     }
     return null;
   } catch {

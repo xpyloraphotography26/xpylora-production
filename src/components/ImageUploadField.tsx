@@ -17,7 +17,7 @@ export const ImageUploadField: React.FC<ImageUploadFieldProps> = ({
   value,
   folder,
   maxLimitKB = 500,
-  maxWidth = 1400,
+  maxWidth = 1920,
   onChange,
   onUploaded,
 }) => {
@@ -60,7 +60,7 @@ export const ImageUploadField: React.FC<ImageUploadFieldProps> = ({
     if (!pendingFile) return;
     setBusy('webp');
     try {
-      const converted = await convertImageToWebP(pendingFile, maxWidth, 0.82);
+      const converted = await convertImageToWebP(pendingFile, maxWidth, 0.90);
       const res = await uploadStudioImage(converted.file, folder, converted.dataUrl);
       onChange(res.url);
       setPendingFile(null);

@@ -113,7 +113,13 @@ export const ReelsCarousel: React.FC<ReelsCarouselProps> = ({ videos }) => {
                       <>
                         {vid.thumbnail_url ? (
                           <img
-                            src={vid.thumbnail_url}
+                            src={vid.thumbnail_url.includes('img.youtube.com') ? vid.thumbnail_url.replace('/hqdefault.jpg', '/maxresdefault.jpg') : vid.thumbnail_url}
+                            onError={(e) => {
+                              const img = e.currentTarget;
+                              if (img.src.includes('/maxresdefault.jpg')) {
+                                img.src = img.src.replace('/maxresdefault.jpg', '/hqdefault.jpg');
+                              }
+                            }}
                             alt={vid.title}
                             loading="lazy"
                             draggable={false}
@@ -259,7 +265,13 @@ export const ReelsCarousel: React.FC<ReelsCarouselProps> = ({ videos }) => {
                     <>
                       {vid.thumbnail_url ? (
                         <img
-                          src={vid.thumbnail_url}
+                          src={vid.thumbnail_url.includes('img.youtube.com') ? vid.thumbnail_url.replace('/hqdefault.jpg', '/maxresdefault.jpg') : vid.thumbnail_url}
+                            onError={(e) => {
+                              const img = e.currentTarget;
+                              if (img.src.includes('/maxresdefault.jpg')) {
+                                img.src = img.src.replace('/maxresdefault.jpg', '/hqdefault.jpg');
+                              }
+                            }}
                           alt={vid.title}
                           loading="lazy"
                           draggable={false}

@@ -1,27 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import {
-  Camera,
-  Film,
-  Plane,
-  Radio,
-  ArrowRight,
-  ChevronLeft,
-  ChevronRight,
-  MessageCircle,
-  Download,
-  ChevronDown,
-  MapPin,
-  Instagram,
-  Phone,
-  CheckCircle2,
-  AlertCircle,
-  ExternalLink,
-  Star,
-  Sparkles,
-  Upload,
-  RotateCcw,
-  Printer,
-} from 'lucide-react';
+import { Camera, Film, Plane, Radio, ArrowRight, ChevronLeft, ChevronRight, MessageCircle, Download, ChevronDown, MapPin, Instagram, Phone, CheckCircle2, AlertCircle, ExternalLink, Star, Sparkles, Upload, RotateCcw, Printer, X } from 'lucide-react';
 import { useStudio } from '../lib/store';
 import { t } from '../i18n/translations';
 import { PortfolioCategory } from '../types';
@@ -61,7 +39,7 @@ const HERO_SLIDES = [
   { base: '/hero/slide-2-video',    alt: 'Event videography Gampaha & cinematography — XPYLORA Production' },
   { base: '/hero/slide-3-drone',    alt: 'Drone photography Sri Lanka — XPYLORA Production' },
   { base: '/hero/slide-4-live',     alt: 'Multi-camera live production & broadcasting' },
-  { base: '/hero/slide-5-wedding1', alt: 'Kandyan wedding couple Poruwa ceremony — XPYLORA Production' },
+  { base: '/hero/slide-5-gear',     alt: 'Sony Alpha cameras & DJI Ronin cinema gear — XPYLORA Production' },
   { base: '/hero/slide-6-wedding2', alt: 'Traditional Sri Lankan wedding couple — XPYLORA Production' },
   { base: '/hero/slide-7-katina',   alt: 'Buddhist Katina Pinkama ceremony coverage — XPYLORA Production' },
 ];
@@ -103,7 +81,7 @@ const EVENT_TYPE_OPTIONS = [
 const SERVICE_CHOICES = ['Photography', 'Cinematography / Video', 'Drone Coverage', 'Live Broadcasting'];
 
 export const HomePage: React.FC = () => {
-  const { lang, portfolio, videos, offers, crew, reviews, availability, galleryWatermark, upsertBooking, isSupabaseLive } =
+  const { lang, portfolio, videos, offers, crew, reviews, availability, galleryWatermark, upsertBooking, upsertReview, isSupabaseLive } =
     useStudio();
   const text = t(lang);
 
@@ -147,6 +125,10 @@ export const HomePage: React.FC = () => {
 
   // FAQ state
   const [openFaq, setOpenFaq] = useState<number | null>(0);
+  const [reviewModalOpen, setReviewModalOpen] = useState(false);
+  const [revForm, setRevForm] = useState({ name: '', contact: '', eventType: 'Wedding Day', rating: 5, comment: '' });
+  const [revSubmitted, setRevSubmitted] = useState(false);
+  const [revError, setRevError] = useState('');
 
   // Inquiry form state
   const initialFormState = {
@@ -779,6 +761,34 @@ ${esc(snapshot.notes)}</div>` : ''}
               {text.reviews.title}
             </h2>
             <p className="text-mist">{text.reviews.subtitle}</p>
+            <div className="pt-3 flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={() => {
+                  setRevSubmitted(false);
+                  setRevError('');
+                  setReviewModalOpen(true);
+                }}
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-gold-400 text-navy-950 font-semibold text-xs hover:bg-gold-300 transition-colors"
+              >
+                <Star className="w-3.5 h-3.5 fill-current" />
+                <span>Write a Review</span>
+              </button>
+              <a
+                href="https://www.google.com/search?q=XPYLORA+PRODUCTION+Gampaha"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full border border-white/20 bg-navy-950/70 text-ivory text-xs font-medium hover:border-gold-400 transition-colors"
+              >
+                <svg className="w-4 h-4" viewBox="0 0 24 24" aria-hidden="true">
+                  <path fill="#4285F4" d="M23.5 12.27c0-.82-.07-1.61-.21-2.37H12v4.49h6.45a5.52 5.52 0 0 1-2.39 3.62v3h3.87c2.26-2.08 3.57-5.15 3.57-8.74Z"/>
+                  <path fill="#34A853" d="M12 24c3.24 0 5.95-1.07 7.94-2.91l-3.87-3c-1.07.72-2.45 1.15-4.07 1.15-3.13 0-5.78-2.11-6.73-4.96H1.27v3.1A12 12 0 0 0 12 24Z"/>
+                  <path fill="#FBBC05" d="M5.27 14.28a7.2 7.2 0 0 1 0-4.56v-3.1H1.27a12 12 0 0 0 0 10.76l4-3.1Z"/>
+                  <path fill="#EA4335" d="M12 4.76c1.76 0 3.34.6 4.58 1.79l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.27 6.62l4 3.1C6.22 6.87 8.87 4.76 12 4.76Z"/>
+                </svg>
+                <span>Google Reviews</span>
+              </a>
+            </div>
           </div>
 
           {approvedReviews.length === 0 ? (
@@ -1396,6 +1406,134 @@ ${esc(snapshot.notes)}</div>` : ''}
         onClose={() => setLightboxIdx(null)}
         onNavigate={(next) => setLightboxIdx(next)}
       />
+
+      {/* Public Write a Review Modal */}
+      {reviewModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true">
+          <div className="editorial-card rounded-2xl max-w-md w-full p-6 relative space-y-4">
+            <button
+              type="button"
+              onClick={() => setReviewModalOpen(false)}
+              className="absolute top-4 right-4 p-2 rounded-full hover:bg-white/10 text-mist"
+              aria-label="Close"
+            >
+              <X className="w-4 h-4" />
+            </button>
+            <h3 className="font-serif text-2xl text-gold-300">Write a Review</h3>
+            {revSubmitted ? (
+              <div className="py-6 text-center space-y-3">
+                <CheckCircle2 className="w-10 h-10 text-emerald-400 mx-auto" />
+                <p className="text-sm text-ivory font-medium">Thank you! Your review has been submitted for verification.</p>
+                <p className="text-xs text-mist">It will appear publicly once approved by the XPYLORA team.</p>
+                <button
+                  type="button"
+                  onClick={() => setReviewModalOpen(false)}
+                  className="px-5 py-2 rounded-full bg-gold-400 text-navy-950 text-xs font-semibold"
+                >
+                  Close
+                </button>
+              </div>
+            ) : (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  setRevError('');
+                  if (!revForm.name.trim()) { setRevError('Please enter your name.'); return; }
+                  if (!revForm.contact.trim()) { setRevError('Please enter your phone number or email.'); return; }
+                  if (!revForm.comment.trim()) { setRevError('Please write a short review.'); return; }
+                  upsertReview({
+                    id: `rev_${Date.now().toString(36)}`,
+                    client_name: revForm.name.trim(),
+                    event_type: revForm.eventType,
+                    rating: revForm.rating,
+                    comment: revForm.comment.trim(),
+                    source: 'manual',
+                    verified: false,
+                    approved: false,
+                    created_at: new Date().toISOString().slice(0, 10),
+                  });
+                  setRevSubmitted(true);
+                  setRevForm({ name: '', contact: '', eventType: 'Wedding Day', rating: 5, comment: '' });
+                }}
+                className="space-y-3 text-xs"
+              >
+                <label className="block">
+                  <span className="text-gold-300 block mb-1">Full Name *</span>
+                  <input
+                    type="text"
+                    required
+                    value={revForm.name}
+                    onChange={(e) => setRevForm({ ...revForm, name: e.target.value })}
+                    className="w-full rounded-lg bg-navy-950 border border-white/15 px-3 py-2 text-ivory focus:border-gold-400 focus:outline-none"
+                  />
+                </label>
+                <label className="block">
+                  <span className="text-gold-300 block mb-1">Phone Number or Email *</span>
+                  <input
+                    type="text"
+                    required
+                    placeholder="07XXXXXXXX or email@example.com"
+                    value={revForm.contact}
+                    onChange={(e) => setRevForm({ ...revForm, contact: e.target.value })}
+                    className="w-full rounded-lg bg-navy-950 border border-white/15 px-3 py-2 text-ivory focus:border-gold-400 focus:outline-none"
+                  />
+                </label>
+                <label className="block">
+                  <span className="text-gold-300 block mb-1">Event Type</span>
+                  <select
+                    value={revForm.eventType}
+                    onChange={(e) => setRevForm({ ...revForm, eventType: e.target.value })}
+                    className="w-full rounded-lg bg-navy-950 border border-white/15 px-3 py-2 text-ivory focus:border-gold-400 focus:outline-none"
+                  >
+                    <option value="Wedding Day">Wedding Day</option>
+                    <option value="Homecoming">Homecoming</option>
+                    <option value="Pre-Shoot">Pre-Shoot</option>
+                    <option value="Engagement">Engagement</option>
+                    <option value="Cultural / Religious">Cultural / Religious</option>
+                    <option value="Birthday / Party">Birthday / Party</option>
+                    <option value="Corporate / School">Corporate / School</option>
+                    <option value="Live Broadcast">Live Broadcast</option>
+                    <option value="Drone Coverage">Drone Coverage</option>
+                  </select>
+                </label>
+                <div>
+                  <span className="text-gold-300 block mb-1">Rating</span>
+                  <div className="flex items-center gap-1.5">
+                    {[1, 2, 3, 4, 5].map((n) => (
+                      <button
+                        key={n}
+                        type="button"
+                        onClick={() => setRevForm({ ...revForm, rating: n })}
+                        className="p-1"
+                        aria-label={`${n} star`}
+                      >
+                        <Star className={`w-6 h-6 ${n <= revForm.rating ? 'text-gold-400 fill-current' : 'text-white/25'}`} />
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <label className="block">
+                  <span className="text-gold-300 block mb-1">Your Review *</span>
+                  <textarea
+                    rows={3}
+                    required
+                    value={revForm.comment}
+                    onChange={(e) => setRevForm({ ...revForm, comment: e.target.value })}
+                    className="w-full rounded-lg bg-navy-950 border border-white/15 px-3 py-2 text-ivory focus:border-gold-400 focus:outline-none"
+                  />
+                </label>
+                {revError && <p className="text-red-300 text-[11px]">{revError}</p>}
+                <button
+                  type="submit"
+                  className="w-full py-2.5 rounded-full bg-gold-400 text-navy-950 font-semibold text-xs hover:bg-gold-300 transition-colors"
+                >
+                  Submit Review
+                </button>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
     </main>
   );
 };

@@ -62,6 +62,7 @@ import {
   sanitizeSriLankanPhoneInput,
 } from '../lib/utils';
 import { supabase } from '../lib/supabase';
+import { convertImageToWebP, uploadStudioImage } from '../lib/media';
 import { SEASONAL_MONTH_LABELS } from '../components/SeasonalEffects';
 import { autoTranslateText, extractYouTubeThumbnail } from '../lib/translate';
 import { ImageUploadField } from '../components/ImageUploadField';
@@ -124,6 +125,40 @@ export const AdminPage: React.FC = () => {
   const [editingReview, setEditingReview] = useState<ReviewItem | null>(null);
   const [editingAlbum, setEditingAlbum] = useState<ClientAlbum | null>(null);
   const [editingTeam, setEditingTeam] = useState<TeamAccessEntry | null>(null);
+  const [batchStatus, setBatchStatus] = useState<string>('');
+  const [batchBusy, setBatchBusy] = useState(false);
+
+  const handleBatchPortfolioUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []).filter((f) => f.type.startsWith('image/'));
+    if (files.length === 0) return;
+    setBatchBusy(true);
+    let uploaded = 0;
+    for (let i = 0; i < files.length; i++) {
+      const f = files[i];
+      setBatchStatus(`Converting & uploading ${i + 1} / ${files.length}...`);
+      try {
+        const webp = await convertImageToWebP(f, 1920, 0.90);
+        const res = await uploadStudioImage(webp.file, 'portfolio', webp.dataUrl);
+        const baseName = f.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim() || `Photo ${i + 1}`;
+        studio.upsertPortfolio({
+          id: makeId('pf'),
+          title_en: baseName,
+          title_si: baseName,
+          category: 'wedding',
+          image_url: res.url,
+          alt_text: `${baseName} — XPYLORA Production`,
+          sort_order: studio.portfolio.length + i + 1,
+          published: true,
+        });
+        uploaded += 1;
+      } catch {
+        // skip invalid file and continue batch
+      }
+    }
+    setBatchBusy(false);
+    setBatchStatus(`✓ Uploaded ${uploaded} / ${files.length} photos as high-quality WebP!`);
+    e.target.value = '';
+  };
   const [newPayment, setNewPayment] = useState({ amount: '', note: '' });
   const [rawSelectedText, setRawSelectedText] = useState('');
   const [inviteForm, setInviteForm] = useState({ name: '', phone: '', eventType: 'Wedding', venue: '' });
@@ -1029,9 +1064,22 @@ export const AdminPage: React.FC = () => {
         {/* TAB: PORTFOLIO CRUD */}
         {tab === 'portfolio' && (
           <div className="space-y-4">
-            <div className="flex justify-between items-center">
+            <div className="flex flex-wrap justify-between items-center gap-3">
               <h2 className="font-serif text-2xl text-ivory">Portfolio Gallery</h2>
-              <button
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-emerald-400/50 bg-emerald-500/15 text-emerald-300 text-xs font-semibold cursor-pointer hover:bg-emerald-500/25">
+                  <Upload className="w-4 h-4" />
+                  <span>{batchBusy ? 'Uploading...' : 'Batch Upload (10+ Photos)'}</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    disabled={batchBusy}
+                    onChange={handleBatchPortfolioUpload}
+                    className="hidden"
+                  />
+                </label>
+                <button
                 type="button"
                 onClick={() =>
                   setEditingPortfolio({
@@ -1039,7 +1087,7 @@ export const AdminPage: React.FC = () => {
                     title_en: '',
                     title_si: '',
                     category: 'wedding',
-                    image_url: '/portfolio/s1.webp',
+                    image_url: '',
                     alt_text: '',
                     sort_order: studio.portfolio.length + 1,
                     published: true,
@@ -1049,7 +1097,11 @@ export const AdminPage: React.FC = () => {
               >
                 <Plus className="w-4 h-4" /> Add Photo
               </button>
+              </div>
             </div>
+            {batchStatus && (
+              <div className="p-3 rounded-xl bg-emerald-500/15 border border-emerald-400/35 text-xs text-emerald-200">{batchStatus}</div>
+            )}
             <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {studio.portfolio.map((p) => (
                 <div key={p.id} className="editorial-card rounded-2xl overflow-hidden flex flex-col">

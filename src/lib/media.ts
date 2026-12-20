@@ -50,8 +50,8 @@ async function renderImageToCanvas(file: File, maxWidth: number): Promise<HTMLCa
  */
 export async function convertImageToWebP(
   file: File,
-  maxWidth = 1400,
-  quality = 0.82
+  maxWidth = 1920,
+  quality = 0.90
 ): Promise<CompressedImageResult> {
   const originalSize = file.size;
   const canvas = await renderImageToCanvas(file, maxWidth);
