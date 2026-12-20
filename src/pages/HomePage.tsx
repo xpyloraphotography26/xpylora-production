@@ -36,9 +36,9 @@ const SERVICE_IMAGES: Record<string, string> = {
 };
 
 const HERO_SLIDES = [
-  { base: '/hero/slide-1-photo',    alt: 'Event & wedding photography Sri Lanka — XPYLORA Production' },
+  { base: '/hero/slide-1-photo',    alt: 'Wedding photography Gampaha Sri Lanka & event photography Sri Lanka — XPYLORA Production' },
   { base: '/hero/slide-2-video',    alt: 'Event videography Gampaha & cinematography — XPYLORA Production' },
-  { base: '/hero/slide-3-drone',    alt: 'Drone photography Sri Lanka — XPYLORA Production' },
+  { base: '/hero/slide-3-drone',    alt: 'Drone videography services Sri Lanka & drone photography — XPYLORA Production' },
   { base: '/hero/slide-4-live',     alt: 'Multi-camera live production & broadcasting' },
   { base: '/hero/slide-5-gear',     alt: 'Sony Alpha cameras & DJI Ronin cinema gear — XPYLORA Production' },
 ];
@@ -98,6 +98,28 @@ export const HomePage: React.FC = () => {
   const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
   const [offerLightbox, setOfferLightbox] = useState<{ src: string; alt: string } | null>(null);
   const [offerZoom, setOfferZoom] = useState(1);
+  const pinchStartDistRef = useRef<number | null>(null);
+  const pinchStartZoomRef = useRef<number>(1);
+  const handleOfferTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (e.touches.length === 2) {
+      const dx = e.touches[0].clientX - e.touches[1].clientX;
+      const dy = e.touches[0].clientY - e.touches[1].clientY;
+      pinchStartDistRef.current = Math.hypot(dx, dy);
+      pinchStartZoomRef.current = offerZoom;
+    }
+  };
+  const handleOfferTouchMove = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (e.touches.length === 2 && pinchStartDistRef.current) {
+      const dx = e.touches[0].clientX - e.touches[1].clientX;
+      const dy = e.touches[0].clientY - e.touches[1].clientY;
+      const dist = Math.hypot(dx, dy);
+      const next = pinchStartZoomRef.current * (dist / pinchStartDistRef.current);
+      setOfferZoom(Math.max(1, Math.min(4, +next.toFixed(2))));
+    }
+  };
+  const handleOfferTouchEnd = () => {
+    pinchStartDistRef.current = null;
+  };
 
   useEffect(() => {
     if (!offerLightbox) return;
@@ -558,7 +580,13 @@ ${esc(snapshot.notes)}</div>` : ''}
               <Sparkles className="w-4 h-4" />
               <span>{text.offers.eyebrow}</span>
             </div>
-            <div className={activeOffers.length === 1 ? 'grid grid-cols-1' : 'grid md:grid-cols-2 gap-6'}>
+            <div className={
+              activeOffers.length === 1
+                ? 'max-w-5xl mx-auto grid grid-cols-1'
+                : activeOffers.length === 2
+                ? 'grid grid-cols-1 md:grid-cols-2 gap-6'
+                : 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6'
+            }>
               {activeOffers.map((offer) => {
                 const isSingle = activeOffers.length === 1;
                 const offerTitle = lang === 'si' ? offer.title_si : offer.title_en;
@@ -568,8 +596,8 @@ ${esc(snapshot.notes)}</div>` : ''}
                     key={offer.id}
                     className={`editorial-card rounded-2xl border border-gold-400/20 ${
                       isSingle
-                        ? 'p-6 sm:p-8 lg:p-10 grid md:grid-cols-12 gap-6 lg:gap-10 items-center'
-                        : 'p-6 flex flex-col sm:flex-row gap-5'
+                        ? 'p-5 sm:p-7 lg:p-8 grid md:grid-cols-12 gap-6 lg:gap-8 items-center'
+                        : 'p-5 flex flex-col gap-4 h-full'
                     }`}
                   >
                     {offer.image_url && (
@@ -582,8 +610,8 @@ ${esc(snapshot.notes)}</div>` : ''}
                         onContextMenu={(e) => e.preventDefault()}
                         className={`relative group rounded-xl overflow-hidden bg-navy-950/80 border border-white/15 img-shield shrink-0 cursor-zoom-in ${
                           isSingle
-                            ? 'md:col-span-5 lg:col-span-4 w-full aspect-square sm:aspect-[4/3] md:aspect-square max-h-[380px] mx-auto'
-                            : 'w-full sm:w-44 aspect-square sm:h-44'
+                            ? 'md:col-span-6 lg:col-span-5 w-full aspect-square max-h-[440px] mx-auto'
+                            : 'w-full aspect-[4/3] max-h-[260px]'
                         }`}
                         aria-label={lang === 'si' ? 'පෝස්ටරය විශාල කර බලන්න' : 'Zoom offer poster'}
                       >
@@ -601,7 +629,7 @@ ${esc(snapshot.notes)}</div>` : ''}
                         </span>
                       </button>
                     )}
-                    <div className={isSingle ? 'md:col-span-7 lg:col-span-8 space-y-4' : 'space-y-2'}>
+                    <div className={isSingle ? 'md:col-span-6 lg:col-span-7 space-y-4' : 'space-y-2 flex-1 flex flex-col'}>
                       {offer.highlight_tag && (
                         <span className="inline-block px-3 py-1 rounded-full bg-gold-400/20 border border-gold-400/35 text-gold-300 text-xs font-semibold">
                           {offer.highlight_tag}
@@ -877,9 +905,22 @@ ${esc(snapshot.notes)}</div>` : ''}
                     ))}
                   </div>
                   <p className="text-sm text-ivory/90 leading-relaxed">“{rev.comment}”</p>
-                  <div className="pt-3 border-t border-white/10">
-                    <p className="text-sm font-semibold text-ivory inline-flex items-center gap-1.5">{rev.client_name}{rev.verified ? <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/35 text-emerald-300 text-[10px] font-semibold">✓ Verified</span> : null}</p>
-                    <p className="text-xs text-mist">{rev.event_type}</p>
+                  <div className="pt-3 border-t border-white/10 flex items-center justify-between gap-2">
+                    <div>
+                      <p className="text-sm font-semibold text-ivory inline-flex items-center gap-1.5">{rev.client_name}{rev.verified ? <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/35 text-emerald-300 text-[10px] font-semibold">✓ Verified</span> : null}</p>
+                      <p className="text-xs text-mist">{rev.event_type}</p>
+                    </div>
+                    {rev.source === 'google' && (
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/95 text-slate-800 text-[10px] font-semibold shrink-0 shadow-sm">
+                        <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" aria-hidden="true">
+                          <path fill="#4285F4" d="M23.5 12.27c0-.82-.07-1.61-.21-2.37H12v4.49h6.45a5.52 5.52 0 0 1-2.39 3.62v3h3.87c2.26-2.08 3.57-5.15 3.57-8.74Z"/>
+                          <path fill="#34A853" d="M12 24c3.24 0 5.95-1.07 7.94-2.91l-3.87-3c-1.07.72-2.45 1.15-4.07 1.15-3.13 0-5.78-2.11-6.73-4.96H1.27v3.1A12 12 0 0 0 12 24Z"/>
+                          <path fill="#FBBC05" d="M5.27 14.28a7.2 7.2 0 0 1 0-4.56v-3.1H1.27a12 12 0 0 0 0 10.76l4-3.1Z"/>
+                          <path fill="#EA4335" d="M12 4.76c1.76 0 3.34.6 4.58 1.79l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.27 6.62l4 3.1C6.22 6.87 8.87 4.76 12 4.76Z"/>
+                        </svg>
+                        <span>Google</span>
+                      </span>
+                    )}
                   </div>
                 </div>
               ))}
@@ -1108,6 +1149,66 @@ ${esc(snapshot.notes)}</div>` : ''}
       </section>
 
       {/* INQUIRY FORM */}
+      {/* PACKAGE COMPARISON (NO PRICES SHOWN) */}
+      <section className="py-20 bg-navy-950 border-t border-white/5">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="max-w-2xl mb-12 space-y-3">
+            <p className="text-xs uppercase tracking-[0.24em] text-gold-400 font-medium">
+              {lang === 'si' ? 'පැකේජ සංසන්දනය' : 'Package Comparison'}
+            </p>
+            <h2 className="font-serif text-3xl sm:text-4xl font-semibold text-ivory">
+              {lang === 'si' ? 'ඔබේ දිනයට ගැලපෙනම පැකේජය' : 'Compare Our Wedding & Event Collections'}
+            </h2>
+            <p className="text-mist text-sm sm:text-base">
+              {lang === 'si'
+                ? 'සම්පූර්ණ මිල ගණන් ඔබේ දිනය සහ අවශ්‍යතා අනුව WhatsApp හරහා ලබාගන්න.'
+                : 'Exact customized quotes are tailored to your event date, venue, and coverage hours.'}
+            </p>
+          </div>
+          <div className="overflow-x-auto rounded-2xl border border-gold-400/20 editorial-card">
+            <table className="w-full text-left border-collapse min-w-[600px]">
+              <thead>
+                <tr className="border-b border-gold-400/20 bg-navy-900/70">
+                  <th className="p-4 sm:p-5 text-xs uppercase tracking-widest text-mist">{lang === 'si' ? 'සේවාව' : 'Feature'}</th>
+                  <th className="p-4 sm:p-5 font-serif text-lg text-ivory">Silver</th>
+                  <th className="p-4 sm:p-5 font-serif text-lg text-gold-300 bg-gold-400/5">Gold ★</th>
+                  <th className="p-4 sm:p-5 font-serif text-lg text-ivory">Platinum</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/5 text-sm">
+                {[
+                  [lang === 'si' ? 'ආවරණ කාලය' : 'Coverage Hours', 'Up to 6 Hours', 'Full Day (10 hrs)', 'Full Day + Pre-Shoot'],
+                  [lang === 'si' ? 'ඡායාරූප ශිල්පීන්' : 'Photographers', '1 Lead', '2 Photographers', '2 + Assistant'],
+                  [lang === 'si' ? 'වීඩියෝ & Highlight' : 'Cinematography', 'Highlight Reel', 'Highlight + Full Film', 'Cinema Film + Reels'],
+                  [lang === 'si' ? 'Drone ආවරණය' : 'Aerial Drone', 'Add-on', 'Included', 'Included (Multi-loc)'],
+                  [lang === 'si' ? 'Album & Thank-You Cards' : 'Album & Prints', 'Online Gallery', 'Magazine Album + Cards', 'Luxury Album + Canvas + Cards'],
+                  [lang === 'si' ? 'Client Proofing Portal' : 'Online Album Portal', 'Included', 'Included', 'Priority Express'],
+                ].map(([label, silver, gold, plat]) => (
+                  <tr key={label} className="hover:bg-white/[0.02] transition-colors">
+                    <td className="p-4 sm:p-5 font-medium text-ivory/90">{label}</td>
+                    <td className="p-4 sm:p-5 text-mist">{silver}</td>
+                    <td className="p-4 sm:p-5 text-gold-200 font-medium bg-gold-400/5">{gold}</td>
+                    <td className="p-4 sm:p-5 text-mist">{plat}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-4">
+            <p className="text-xs text-mist">
+              {lang === 'si' ? '* සියලුම පැකේජ ඔබේ අවශ්‍යතාවය අනුව වෙනස් කළ හැක.' : '* All collections can be customized with live broadcasting, extra hours, or homecoming add-ons.'}
+            </p>
+            <a
+              href="#inquiry"
+              className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-gold-400 text-navy-950 text-xs sm:text-sm font-semibold hover:bg-gold-300 transition-colors"
+            >
+              <span>{lang === 'si' ? 'මිල ගණන් ඉල්ලන්න' : 'Request a Custom Quote'}</span>
+              <ArrowRight className="w-4 h-4" />
+            </a>
+          </div>
+        </div>
+      </section>
+
       <section id="inquiry" className="py-24 bg-navy-950 border-t border-white/5">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center max-w-2xl mx-auto mb-12 space-y-3">
@@ -1485,7 +1586,7 @@ ${esc(snapshot.notes)}</div>` : ''}
           aria-label={offerLightbox.alt}
         >
           <div
-            className="flex items-center gap-2 mb-4 bg-navy-900/90 border border-gold-400/30 rounded-full px-3 py-1.5 z-20"
+            className="hidden sm:flex items-center gap-2 mb-4 bg-navy-900/90 border border-gold-400/30 rounded-full px-3 py-1.5 z-20"
             onClick={(e) => e.stopPropagation()}
           >
             <button
@@ -1528,10 +1629,26 @@ ${esc(snapshot.notes)}</div>` : ''}
             </button>
           </div>
 
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              setOfferLightbox(null);
+              setOfferZoom(1);
+            }}
+            className="sm:hidden fixed top-4 right-4 z-30 p-2.5 rounded-full bg-navy-900/90 border border-gold-400/40 text-gold-300"
+            aria-label="Close"
+          >
+            <X className="w-5 h-5" />
+          </button>
           <div
-            className="relative max-w-[92vw] max-h-[82vh] overflow-auto rounded-2xl border border-gold-400/25 bg-navy-900/60 p-2 flex items-center justify-center"
+            className="relative max-w-[94vw] max-h-[84vh] overflow-auto rounded-2xl border border-gold-400/25 bg-navy-900/60 p-2 flex items-center justify-center touch-pan-x touch-pan-y"
             onClick={(e) => e.stopPropagation()}
             onContextMenu={(e) => e.preventDefault()}
+            onTouchStart={handleOfferTouchStart}
+            onTouchMove={handleOfferTouchMove}
+            onTouchEnd={handleOfferTouchEnd}
+            onTouchCancel={handleOfferTouchEnd}
           >
             <img
               src={offerLightbox.src}

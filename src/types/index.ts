@@ -34,7 +34,11 @@ export interface PortfolioItem {
 export interface VideoItem {
   id: string;
   title: string;
+  title_si?: string;
+  description_en?: string;
+  description_si?: string;
   category: string;
+  custom_category?: string;
   platform: 'youtube' | 'facebook' | 'tiktok' | 'instagram' | 'drive' | 'direct';
   aspect_ratio?: '9:16' | '16:9';
   url: string;
@@ -81,7 +85,7 @@ export interface ReviewItem {
   event_type: string;
   rating: number;
   comment: string;
-  source: 'invite' | 'manual';
+  source: 'invite' | 'manual' | 'google';
   approved: boolean;
   verified?: boolean;
   created_at: string;
@@ -176,6 +180,8 @@ export interface ClientAlbum {
   status: 'active' | 'expired' | 'revoked';
   pin_hint_only?: string; // NEVER stores plaintext PIN in production backend
   selected_filenames?: string[]; // Deduplicated list of selected print photo filenames
+  drive_url?: string; // Optional manual Google Drive full-res delivery link
+  delivery_stage?: 'booked' | 'shoot_done' | 'selection_open' | 'editing' | 'printing' | 'delivered';
 }
 
 export interface TeamAccessEntry {

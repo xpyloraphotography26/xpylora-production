@@ -32,6 +32,7 @@ import {
   FileDown,
 } from 'lucide-react';
 import { useStudio } from '../lib/store';
+import { generateEventDescription } from '../lib/descriptionGen';
 import {
   AvailabilitySlot,
   BookingItem,
@@ -834,8 +835,32 @@ export const AdminPage: React.FC = () => {
                 </label>
               </div>
               <div className="grid sm:grid-cols-2 gap-3 text-xs">
-                <Input label="Text (English)" value={studio.announcement.text_en} onChange={(v) => studio.setAnnouncement({ ...studio.announcement, text_en: v })} />
-                <Input label="Text (Sinhala)" value={studio.announcement.text_si} onChange={(v) => studio.setAnnouncement({ ...studio.announcement, text_si: v })} />
+                <label className="block">
+                  <span className="text-gold-300 flex justify-between mb-1">
+                    <span>Text (English)</span>
+                    <span className="text-[10px] text-mist">{studio.announcement.text_en.length}/1500</span>
+                  </span>
+                  <textarea
+                    rows={3}
+                    maxLength={1500}
+                    value={studio.announcement.text_en}
+                    onChange={(e) => studio.setAnnouncement({ ...studio.announcement, text_en: e.target.value })}
+                    className="w-full rounded-lg bg-navy-950 border border-white/15 px-3 py-2 text-ivory text-xs focus:border-gold-400 focus:outline-none"
+                  />
+                </label>
+                <label className="block">
+                  <span className="text-gold-300 flex justify-between mb-1">
+                    <span>Text (Sinhala)</span>
+                    <span className="text-[10px] text-mist">{studio.announcement.text_si.length}/1500</span>
+                  </span>
+                  <textarea
+                    rows={3}
+                    maxLength={1500}
+                    value={studio.announcement.text_si}
+                    onChange={(e) => studio.setAnnouncement({ ...studio.announcement, text_si: e.target.value })}
+                    className="w-full rounded-lg bg-navy-950 border border-white/15 px-3 py-2 text-ivory text-xs focus:border-gold-400 focus:outline-none"
+                  />
+                </label>
               </div>
             </div>
 
@@ -1860,7 +1885,69 @@ export const AdminPage: React.FC = () => {
       {editingVideo && (
         <Modal title="Video / Reel" onClose={() => setEditingVideo(null)}>
           <div className="space-y-3 text-xs">
-            <Input label="Title" value={editingVideo.title} onChange={(v) => setEditingVideo({ ...editingVideo, title: v })} />
+            <div className="grid sm:grid-cols-2 gap-3">
+              <Input label="Title (English)" value={editingVideo.title} onChange={(v) => setEditingVideo({ ...editingVideo, title: v })} />
+              <Input label="Title (Sinhala)" value={editingVideo.title_si || ''} onChange={(v) => setEditingVideo({ ...editingVideo, title_si: v })} />
+            </div>
+            <div className="grid sm:grid-cols-2 gap-3">
+              <label className="block">
+                <span className="text-gold-300 block mb-1">Category</span>
+                <select
+                  value={editingVideo.category}
+                  onChange={(e) => setEditingVideo({ ...editingVideo, category: e.target.value })}
+                  className="w-full rounded-lg bg-navy-950 border border-white/15 px-3 py-2 text-ivory"
+                >
+                  {['Wedding', 'Pre-Shoot', 'Homecoming', 'Engagement', 'Cultural', 'Religious / Katina', 'Birthday', 'Corporate', 'Live Broadcast', 'Drone Aerial', 'Music Video'].map((c) => (
+                    <option key={c} value={c}>{c}</option>
+                  ))}
+                </select>
+              </label>
+              <Input
+                label="Custom Category (Optional — overrides dropdown)"
+                value={editingVideo.custom_category || ''}
+                onChange={(v) => setEditingVideo({ ...editingVideo, custom_category: v })}
+              />
+            </div>
+            <div className="p-3 rounded-xl bg-navy-950/60 border border-gold-400/20 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-gold-300 font-medium">Description (EN / SI)</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const idea = editingVideo.title_si || editingVideo.title || editingVideo.custom_category || editingVideo.category;
+                    const gen = generateEventDescription({
+                      prompt: idea,
+                      category: editingVideo.custom_category || editingVideo.category,
+                      eventDate: editingVideo.event_date,
+                    });
+                    setEditingVideo({
+                      ...editingVideo,
+                      title_si: editingVideo.title_si || gen.title_si,
+                      title: editingVideo.title || gen.title_en,
+                      description_si: gen.description_si,
+                      description_en: gen.description_en,
+                    });
+                  }}
+                  className="px-3 py-1 rounded-full bg-gold-400/20 border border-gold-400/40 text-gold-300 text-[11px] font-semibold hover:bg-gold-400/30"
+                >
+                  ✨ Auto Generate Description (Free)
+                </button>
+              </div>
+              <textarea
+                rows={2}
+                placeholder="Description (English) — or click Auto Generate above"
+                value={editingVideo.description_en || ''}
+                onChange={(e) => setEditingVideo({ ...editingVideo, description_en: e.target.value })}
+                className="w-full rounded-lg bg-navy-950 border border-white/15 px-3 py-2 text-ivory text-xs focus:border-gold-400 focus:outline-none"
+              />
+              <textarea
+                rows={3}
+                placeholder="විස්තරය (සිංහල) — කෙටි නමක් ගහලා Auto Generate ඔබන්න"
+                value={editingVideo.description_si || ''}
+                onChange={(e) => setEditingVideo({ ...editingVideo, description_si: e.target.value })}
+                className="w-full rounded-lg bg-navy-950 border border-white/15 px-3 py-2 text-ivory text-xs focus:border-gold-400 focus:outline-none"
+              />
+            </div>
             <label className="block">
               <span className="text-gold-300 block mb-1">Platform</span>
               <select value={editingVideo.platform} onChange={(e) => setEditingVideo({ ...editingVideo, platform: e.target.value as VideoItem['platform'] })} className="w-full rounded-lg bg-navy-950 border border-white/15 px-3 py-2 text-ivory">
@@ -2056,8 +2143,8 @@ export const AdminPage: React.FC = () => {
               <Input label="Instagram Handle" value={editingCrew.instagram || ''} onChange={(v) => setEditingCrew({ ...editingCrew, instagram: v })} />
             </div>
             <div className="grid grid-cols-2 gap-3">
-              <Input label="Facebook Profile (Optional)" value={editingCrew.facebook || ''} onChange={(v) => setEditingCrew({ ...editingCrew, facebook: v })} />
-              <Input label="TikTok Profile (Optional)" value={editingCrew.tiktok || ''} onChange={(v) => setEditingCrew({ ...editingCrew, tiktok: v })} />
+              <Input label="Facebook FULL URL (Paste https://www.facebook.com/...)" value={editingCrew.facebook || ''} onChange={(v) => setEditingCrew({ ...editingCrew, facebook: v })} />
+              <Input label="TikTok Handle / URL (e.g. @thinula_nethsuka)" value={editingCrew.tiktok || ''} onChange={(v) => setEditingCrew({ ...editingCrew, tiktok: v })} />
             </div>
             <ImageUploadField
               label="Crew Member Photo"
@@ -2093,6 +2180,15 @@ export const AdminPage: React.FC = () => {
             <label className="flex items-center gap-2 text-emerald-300">
               <input type="checkbox" checked={Boolean(editingReview.verified)} onChange={(e) => setEditingReview({ ...editingReview, verified: e.target.checked })} className="accent-emerald-400" />
               <span>✓ Verified Client Badge</span>
+            </label>
+            <label className="flex items-center gap-2 text-sky-300">
+              <input
+                type="checkbox"
+                checked={editingReview.source === 'google'}
+                onChange={(e) => setEditingReview({ ...editingReview, source: e.target.checked ? 'google' : 'manual' })}
+                className="accent-sky-400"
+              />
+              <span>Google Review Badge (Posted on Google)</span>
             </label>
             <SaveButton onClick={() => { studio.upsertReview(editingReview); setEditingReview(null); }} />
           </div>
@@ -2155,6 +2251,28 @@ export const AdminPage: React.FC = () => {
                   <option value="active">Active</option>
                   <option value="expired">Expired</option>
                   <option value="revoked">Revoked</option>
+                </select>
+              </label>
+            </div>
+            <div className="grid sm:grid-cols-2 gap-3">
+              <Input
+                label="Google Drive Download URL (Optional — shown to client)"
+                value={editingAlbum.drive_url || ''}
+                onChange={(v) => setEditingAlbum({ ...editingAlbum, drive_url: v })}
+              />
+              <label className="block">
+                <span className="text-gold-300 block mb-1">Delivery Progress Stage</span>
+                <select
+                  value={editingAlbum.delivery_stage || 'selection_open'}
+                  onChange={(e) => setEditingAlbum({ ...editingAlbum, delivery_stage: e.target.value as ClientAlbum['delivery_stage'] })}
+                  className="w-full rounded-lg bg-navy-950 border border-white/15 px-3 py-2 text-ivory"
+                >
+                  <option value="booked">1. Booked</option>
+                  <option value="shoot_done">2. Shoot Done</option>
+                  <option value="selection_open">3. Selection Open</option>
+                  <option value="editing">4. Editing</option>
+                  <option value="printing">5. Printing</option>
+                  <option value="delivered">6. Ready / Delivered</option>
                 </select>
               </label>
             </div>
