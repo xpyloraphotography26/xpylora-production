@@ -36,6 +36,7 @@ export interface VideoItem {
   title: string;
   category: string;
   platform: 'youtube' | 'facebook' | 'tiktok' | 'instagram' | 'drive' | 'direct';
+  aspect_ratio?: '9:16' | '16:9';
   url: string;
   thumbnail_url: string;
   event_date?: string;

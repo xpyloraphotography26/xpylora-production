@@ -57,12 +57,12 @@ const SERVICE_IMAGES: Record<string, string> = {
 };
 
 const HERO_SLIDES = [
-  { base: '/hero/slide-1-photo',    alt: 'Event & wedding photography — XPYLORA Production' },
-  { base: '/hero/slide-2-video',    alt: 'Cinematography & multi-camera videography — XPYLORA Production' },
-  { base: '/hero/slide-3-drone',    alt: 'Aerial drone cinematography — XPYLORA Production' },
+  { base: '/hero/slide-1-photo',    alt: 'Event & wedding photography Sri Lanka — XPYLORA Production' },
+  { base: '/hero/slide-2-video',    alt: 'Event videography Gampaha & cinematography — XPYLORA Production' },
+  { base: '/hero/slide-3-drone',    alt: 'Drone photography Sri Lanka — XPYLORA Production' },
   { base: '/hero/slide-4-live',     alt: 'Multi-camera live production & broadcasting' },
-  { base: '/hero/slide-5-wedding1', alt: 'Traditional Kandyan bridal portrait — XPYLORA Production' },
-  { base: '/hero/slide-6-wedding2', alt: 'Outdoor pre-shoot & wedding photography — XPYLORA Production' },
+  { base: '/hero/slide-5-wedding1', alt: 'Kandyan wedding couple Poruwa ceremony — XPYLORA Production' },
+  { base: '/hero/slide-6-wedding2', alt: 'Traditional Sri Lankan wedding couple — XPYLORA Production' },
   { base: '/hero/slide-7-katina',   alt: 'Buddhist Katina Pinkama ceremony coverage — XPYLORA Production' },
 ];
 
@@ -211,24 +211,26 @@ export const HomePage: React.FC = () => {
 <meta charset="utf-8" />
 <title>XPYLORA Inquiry ${esc(code)}</title>
 <style>
-  body { font-family: Arial, sans-serif; color: #0f172a; margin: 0; padding: 32px; background: #fff; }
-  .header { display: flex; justify-content: space-between; align-items: center; border-bottom: 3px solid #D3AF70; padding-bottom: 18px; margin-bottom: 24px; }
-  .brand { display: flex; align-items: center; gap: 14px; }
-  .brand img { height: 52px; width: auto; background: #0B1A30; padding: 6px 10px; border-radius: 8px; }
-  .brand h1 { margin: 0; font-size: 20px; letter-spacing: 0.08em; color: #0B1A30; }
-  .brand p { margin: 3px 0 0; font-size: 11px; color: #475569; }
-  .ref-box { text-align: right; }
-  .ref-box .label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.14em; color: #926f34; font-weight: bold; }
-  .ref-box .code { font-family: monospace; font-size: 16px; font-weight: bold; color: #0B1A30; margin-top: 2px; }
-  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px; }
-  .card { border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px 16px; background: #f8fafc; }
-  .card h3 { margin: 0 0 8px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.12em; color: #926f34; }
-  .row { font-size: 13px; margin: 4px 0; }
-  .row strong { color: #0f172a; }
-  .badge { display: inline-block; background: #0B1A30; color: #E5CA95; padding: 4px 10px; border-radius: 99px; font-size: 12px; font-weight: bold; }
-  .notes { border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px 16px; margin-top: 16px; font-size: 13px; white-space: pre-line; }
-  .footer { margin-top: 28px; padding-top: 14px; border-top: 1px solid #cbd5e1; font-size: 11px; color: #64748b; display: flex; justify-content: space-between; }
-  @media print { body { padding: 16px; } }
+  @page { size: A4; margin: 10mm; }
+  * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+  body { margin: 0; padding: 28px; background: #050D1C !important; color: #F7F2E9 !important; font-family: 'Segoe UI', Arial, sans-serif; }
+  .header { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; border-bottom: 2px solid rgba(211,175,112,0.5); padding-bottom: 18px; margin-bottom: 22px; }
+  .brand { display: flex; gap: 14px; align-items: center; }
+  .brand img { height: 58px; width: auto; object-fit: contain; }
+  .brand h1 { margin: 0; font-size: 20px; letter-spacing: 0.08em; color: #E5CA95; }
+  .brand p { margin: 2px 0; font-size: 11px; color: #94A3B8; }
+  .ref-box { text-align: right; background: #0B1A30; border: 1px solid rgba(211,175,112,0.45); border-radius: 10px; padding: 10px 14px; }
+  .ref-box .label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.14em; color: #D3AF70; font-weight: bold; }
+  .ref-box .code { font-family: monospace; font-size: 16px; font-weight: bold; color: #F7F2E9; margin-top: 2px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 18px; }
+  .card { border: 1px solid rgba(211,175,112,0.28); border-radius: 12px; padding: 16px; background: #0B1A30 !important; }
+  .card h3 { margin: 0 0 10px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.14em; color: #D3AF70; }
+  .row { font-size: 13px; margin: 5px 0; color: #F7F2E9; }
+  .row strong { color: #E5CA95; }
+  .badge { display: inline-block; background: #D3AF70 !important; color: #050D1C !important; padding: 5px 12px; border-radius: 99px; font-size: 12px; font-weight: bold; }
+  .notes { border: 1px solid rgba(211,175,112,0.28); border-radius: 12px; padding: 14px 16px; margin-top: 16px; font-size: 13px; white-space: pre-line; background: #0B1A30 !important; color: #F7F2E9; }
+  .footer { margin-top: 28px; padding-top: 14px; border-top: 1px solid rgba(211,175,112,0.3); font-size: 11px; color: #94A3B8; display: flex; justify-content: space-between; gap: 12px; }
+  @media print { html, body { background: #050D1C !important; padding: 14px; } }
 </style>
 </head>
 <body>
@@ -448,7 +450,7 @@ ${esc(snapshot.notes)}</div>` : ''}
           >
             <picture className="block w-full h-full">
               <source media="(max-width: 640px)" srcSet={`${slide.base}-mobile.webp`} type="image/webp" />
-              <source media="(max-width: 1024px)" srcSet={`${slide.base}-tablet.webp`} type="image/webp" />
+              <source media="(min-width: 1920px)" srcSet={`${slide.base}-tv.webp`} type="image/webp" />
               <img
                 src={`${slide.base}-desktop.webp`}
                 alt={slide.alt}
@@ -462,9 +464,9 @@ ${esc(snapshot.notes)}</div>` : ''}
                 className="w-full h-full object-cover object-center protected-photo"
               />
             </picture>
-            <div className="absolute inset-0 bg-navy-950/60 sm:bg-transparent" />
-            <div className="absolute inset-0 bg-gradient-to-r from-navy-950/95 via-navy-950/75 to-navy-950/25" />
-            <div className="absolute inset-0 bg-gradient-to-t from-navy-900 via-transparent to-navy-950/55" />
+            <div className="absolute inset-0 bg-navy-950/30 sm:bg-transparent" />
+            <div className="absolute inset-0 bg-gradient-to-r from-navy-950/85 via-navy-950/55 to-navy-950/15" />
+            <div className="absolute inset-0 bg-gradient-to-t from-navy-900 via-transparent to-navy-950/40" />
           </div>
         ))}
 
@@ -570,7 +572,7 @@ ${esc(snapshot.notes)}</div>` : ''}
                       alt={lang === 'si' ? offer.title_si : offer.title_en}
                       draggable={false}
                       onContextMenu={(e) => e.preventDefault()}
-                      className="w-full sm:w-36 h-36 object-cover rounded-xl shrink-0 protected-photo"
+                      className="w-full sm:w-44 aspect-square sm:aspect-auto sm:h-44 object-contain bg-navy-950/70 border border-white/10 rounded-xl shrink-0 protected-photo"
                     />
                   )}
                   <div className="space-y-2">

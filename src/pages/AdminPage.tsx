@@ -51,6 +51,7 @@ import {
 import {
   OWNER_EMAIL,
   detectVideoPlatform,
+  detectVideoAspectRatio,
   WHATSAPP_MAIN,
   buildWhatsAppUrl,
   formatLKR,
@@ -1082,7 +1083,7 @@ export const AdminPage: React.FC = () => {
                     title: '',
                     category: 'Wedding',
                     platform: 'youtube',
-                    url: 'https://www.youtube.com/@xpyloraproduction',
+                    url: '',
                     thumbnail_url: '',
                     sort_order: studio.videos.length + 1,
                     published: true,
@@ -1444,6 +1445,11 @@ export const AdminPage: React.FC = () => {
               </button>
             </div>
             <div className="grid gap-2.5">
+              {studio.equipment.length === 0 && (
+                <div className="editorial-card rounded-xl p-6 text-center text-xs text-mist">
+                  No equipment items yet. Add your gear above to build your shoot checklist.
+                </div>
+              )}
               {studio.equipment.map((item) => (
                 <div key={item.id} className="editorial-card rounded-xl p-4 flex items-center justify-between gap-4 text-xs">
                   <div className="flex items-center gap-3">
@@ -1770,6 +1776,17 @@ export const AdminPage: React.FC = () => {
                 <option value="direct">Direct Video (.mp4 / .webm)</option>
               </select>
             </label>
+            <label className="block">
+              <span className="text-gold-300 block mb-1">Video Format / Size</span>
+              <select
+                value={editingVideo.aspect_ratio || detectVideoAspectRatio(editingVideo.url)}
+                onChange={(e) => setEditingVideo({ ...editingVideo, aspect_ratio: e.target.value as '9:16' | '16:9' })}
+                className="w-full rounded-lg bg-navy-950 border border-white/15 px-3 py-2 text-ivory"
+              >
+                <option value="9:16">9:16 Vertical (Reels / Shorts / TikTok)</option>
+                <option value="16:9">16:9 Widescreen (YouTube Long / Full Films)</option>
+              </select>
+            </label>
             <Input
               label="Video Link (YouTube, TikTok, IG, FB, Google Drive, or .mp4)"
               value={editingVideo.url}
@@ -1780,6 +1797,7 @@ export const AdminPage: React.FC = () => {
                   ...editingVideo,
                   url: v,
                   platform: v.trim() ? detected : editingVideo.platform,
+                  aspect_ratio: v.trim() ? detectVideoAspectRatio(v) : (editingVideo.aspect_ratio || '9:16'),
                   thumbnail_url: autoThumb && !editingVideo.thumbnail_url ? autoThumb : editingVideo.thumbnail_url,
                 });
               }}

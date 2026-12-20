@@ -166,10 +166,29 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [equipment, setEquipment] = useState<EquipmentItem[]>(
     saved?.equipment ?? DEFAULT_EQUIPMENT
   );
-  const [portfolio, setPortfolio] = useState<PortfolioItem[]>(saved?.portfolio ?? INITIAL_PORTFOLIO);
+  const [portfolio, setPortfolio] = useState<PortfolioItem[]>(() => {
+    const raw = saved?.portfolio ?? INITIAL_PORTFOLIO;
+    return raw.filter((p) => {
+      const id = String(p.id || '').toLowerCase();
+      const url = String(p.image_url || '').toLowerCase();
+      if (p.category === 'bts' || p.category === 'drone') return false;
+      if (id === 'pf_bts_photo' || id === 'pf_bts_video' || id === 'pf_drone') return false;
+      if (url.includes('/portfolio/bts-') || url.includes('/portfolio/drone-aerial')) return false;
+      return true;
+    }).map((p) => ({
+      ...p,
+      image_url: p.image_url.startsWith('/portfolio/') ? p.image_url.replace(/\.jpe?g$/i, '.webp') : p.image_url,
+    }));
+  });
   const [videos, setVideos] = useState<VideoItem[]>(saved?.videos ?? INITIAL_VIDEOS);
   const [offers, setOffers] = useState<OfferItem[]>(saved?.offers ?? INITIAL_OFFERS);
-  const [crew, setCrew] = useState<CrewMember[]>(saved?.crew ?? INITIAL_CREW);
+  const [crew, setCrew] = useState<CrewMember[]>(() => {
+    const raw = saved?.crew ?? INITIAL_CREW;
+    return raw.map((c) => ({
+      ...c,
+      photo_url: c.photo_url.startsWith('/crew/') ? c.photo_url.replace(/\.jpe?g$/i, '.webp') : c.photo_url,
+    }));
+  });
   const [reviews, setReviews] = useState<ReviewItem[]>(saved?.reviews ?? INITIAL_REVIEWS);
   const [availability, setAvailability] = useState<AvailabilitySlot[]>(saved?.availability ?? INITIAL_AVAILABILITY);
   const [bookings, setBookings] = useState<BookingItem[]>(saved?.bookings ?? []);
@@ -199,7 +218,8 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           quotes,
           albums,
           teamAccess,
-         activityLog,
+        activityLog,
+          activityLog,
         })
       );
     } catch {

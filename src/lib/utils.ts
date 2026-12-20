@@ -143,3 +143,37 @@ export function toGoogleDrivePreviewUrl(url: string): string | null {
   }
   return null;
 }
+
+/**
+ * Detects whether a video URL should render in 9:16 (Reels/Shorts/TikTok/IG)
+ * or 16:9 (YouTube long videos, Facebook, Google Drive full films).
+ */
+export function detectVideoAspectRatio(url: string): '9:16' | '16:9' {
+  const lower = String(url || '').trim().toLowerCase();
+  if (lower.includes('tiktok.com')) return '9:16';
+  if (lower.includes('instagram.com/reel') || lower.includes('instagram.com/reels') || lower.includes('instagram.com/p/')) return '9:16';
+  if (lower.includes('youtube.com/shorts/')) return '9:16';
+  if (lower.includes('facebook.com/reel')) return '9:16';
+  return '16:9';
+}
+
+/**
+ * Extracts a YouTube video ID and returns a muted, inline-playable embed URL.
+ */
+export function toYouTubeEmbedUrl(url: string, autoplayMuted = true): string | null {
+  const s = String(url || '').trim();
+  let vid: string | null = null;
+  const m1 = s.match(/youtu\.be\/([a-zA-Z0-9_-]{6,})/);
+  const m2 = s.match(/youtube\.com\/shorts\/([a-zA-Z0-9_-]{6,})/);
+  const m3 = s.match(/[?&]v=([a-zA-Z0-9_-]{6,})/);
+  const m4 = s.match(/youtube\.com\/embed\/([a-zA-Z0-9_-]{6,})/);
+  if (m1) vid = m1[1];
+  else if (m2) vid = m2[1];
+  else if (m3) vid = m3[1];
+  else if (m4) vid = m4[1];
+  if (!vid) return null;
+  const params = autoplayMuted
+    ? 'autoplay=1&mute=1&playsinline=1&rel=0&modestbranding=1&loop=1&playlist=' + vid
+    : 'playsinline=1&rel=0&modestbranding=1';
+  return `https://www.youtube.com/embed/${vid}?${params}`;
+}

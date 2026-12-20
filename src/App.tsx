@@ -5,6 +5,7 @@ import { AnnouncementBar } from './components/AnnouncementBar';
 import { Header } from './components/Header';
 import { Footer } from './components/Footer';
 import { FloatingWhatsApp } from './components/FloatingWhatsApp';
+import { ScrollToTopButton } from './components/ScrollToTopButton';
 import { SeasonalEffects } from './components/SeasonalEffects';
 import { HomePage } from './pages/HomePage';
 import { AlbumsPage } from './pages/AlbumsPage';
@@ -39,6 +40,7 @@ const AppShell: React.FC = () => {
           </Routes>
         </div>
         {!isAdminRoute && <Footer />}
+        {!isAdminRoute && <ScrollToTopButton />}
         {!isAdminRoute && <FloatingWhatsApp />}
       </div>
     </>
