@@ -50,18 +50,20 @@ const SERVICE_ICONS = {
 };
 
 const SERVICE_IMAGES: Record<string, string> = {
-  photography: '/portfolio/bts-photo.jpg',
-  cinematography: '/portfolio/bts-video.jpg',
-  drone: '/portfolio/drone-aerial.jpg',
-  live: '/services/live-production.jpg',
+  photography: '/services/photography.webp',
+  cinematography: '/services/videography.webp',
+  drone: '/services/drone.webp',
+  live: '/services/live-production.webp',
 };
 
 const HERO_SLIDES = [
-  { src: '/hero/slide-1-brand.jpg', alt: 'XPYLORA Production official brand showcase' },
-  { src: '/hero/slide-2-photo.jpg', alt: 'Photography showcase — XPYLORA Production' },
-  { src: '/hero/slide-3-video.jpg', alt: 'Cinematography & videography — XPYLORA Production' },
-  { src: '/hero/slide-4-live.jpg', alt: 'Multi-camera live production & mixing' },
-  { src: '/hero/slide-5-drone.jpg', alt: 'Aerial drone cinematography' },
+  { base: '/hero/slide-1-photo',    alt: 'Event & wedding photography — XPYLORA Production' },
+  { base: '/hero/slide-2-video',    alt: 'Cinematography & multi-camera videography — XPYLORA Production' },
+  { base: '/hero/slide-3-drone',    alt: 'Aerial drone cinematography — XPYLORA Production' },
+  { base: '/hero/slide-4-live',     alt: 'Multi-camera live production & broadcasting' },
+  { base: '/hero/slide-5-wedding1', alt: 'Traditional Kandyan bridal portrait — XPYLORA Production' },
+  { base: '/hero/slide-6-wedding2', alt: 'Outdoor pre-shoot & wedding photography — XPYLORA Production' },
+  { base: '/hero/slide-7-katina',   alt: 'Buddhist Katina Pinkama ceremony coverage — XPYLORA Production' },
 ];
 
 const PACKAGE_TIER_OPTIONS = [
@@ -79,8 +81,6 @@ const FILTER_CATEGORIES: Array<'all' | PortfolioCategory> = [
   'homecoming',
   'cultural',
   'religious',
-  'drone',
-  'bts',
   'birthday',
   'corporate',
   'music_video',
@@ -441,23 +441,27 @@ ${esc(snapshot.notes)}</div>` : ''}
       <section className="relative min-h-[82svh] sm:min-h-[92vh] flex items-center pt-24 pb-14 sm:pb-16 overflow-hidden img-shield">
         {HERO_SLIDES.map((slide, idx) => (
           <div
-            key={slide.src}
+            key={slide.base}
             className={`absolute inset-0 transition-opacity duration-1000 ${
               idx === heroIdx ? 'opacity-100 z-0' : 'opacity-0 z-0 pointer-events-none'
             }`}
           >
-            <img
-              src={slide.src}
-              alt={slide.alt}
-              width={1600}
-              height={900}
-              loading={idx === 0 ? 'eager' : 'lazy'}
-              decoding="async"
-              fetchPriority={idx === 0 ? 'high' : 'low'}
-              draggable={false}
-              onContextMenu={(e) => e.preventDefault()}
-              className="w-full h-full object-cover object-center protected-photo"
-            />
+            <picture className="block w-full h-full">
+              <source media="(max-width: 640px)" srcSet={`${slide.base}-mobile.webp`} type="image/webp" />
+              <source media="(max-width: 1024px)" srcSet={`${slide.base}-tablet.webp`} type="image/webp" />
+              <img
+                src={`${slide.base}-desktop.webp`}
+                alt={slide.alt}
+                width={1600}
+                height={900}
+                loading={idx === 0 ? 'eager' : 'lazy'}
+                decoding="async"
+                fetchPriority={idx === 0 ? 'high' : 'low'}
+                draggable={false}
+                onContextMenu={(e) => e.preventDefault()}
+                className="w-full h-full object-cover object-center protected-photo"
+              />
+            </picture>
             <div className="absolute inset-0 bg-navy-950/60 sm:bg-transparent" />
             <div className="absolute inset-0 bg-gradient-to-r from-navy-950/95 via-navy-950/75 to-navy-950/25" />
             <div className="absolute inset-0 bg-gradient-to-t from-navy-900 via-transparent to-navy-950/55" />
@@ -611,7 +615,7 @@ ${esc(snapshot.notes)}</div>` : ''}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
             {text.services.items.map((svc) => {
               const Icon = SERVICE_ICONS[svc.id as keyof typeof SERVICE_ICONS] || Camera;
-              const imgSrc = SERVICE_IMAGES[svc.id] || '/portfolio/bts-photo.jpg';
+              const imgSrc = SERVICE_IMAGES[svc.id] || '/services/photography.webp';
               return (
                 <div
                   key={svc.id}
@@ -680,7 +684,7 @@ ${esc(snapshot.notes)}</div>` : ''}
                 className="editorial-card rounded-2xl overflow-hidden grid sm:grid-cols-5"
               >
                 <div
-                  className="relative sm:col-span-2 bg-navy-800 aspect-[4/5] sm:aspect-auto img-shield"
+                  className="relative sm:col-span-2 bg-navy-800 aspect-square max-h-[360px] sm:max-h-none sm:aspect-auto img-shield"
                   onContextMenu={(e) => e.preventDefault()}
                 >
                   {member.photo_url ? (
@@ -814,7 +818,7 @@ ${esc(snapshot.notes)}</div>` : ''}
             <p className="text-mist">{text.portfolio.subtitle}</p>
           </div>
 
-          <div className="flex flex-wrap gap-2 mb-10">
+          <div className="flex flex-nowrap overflow-x-auto sm:flex-wrap gap-2 pb-2 mb-8 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {FILTER_CATEGORIES.map((cat) => {
               const active = activeCategory === cat;
               return (

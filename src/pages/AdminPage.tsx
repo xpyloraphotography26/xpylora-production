@@ -50,6 +50,7 @@ import {
 } from '../types';
 import {
   OWNER_EMAIL,
+  detectVideoPlatform,
   WHATSAPP_MAIN,
   buildWhatsAppUrl,
   formatLKR,
@@ -104,6 +105,7 @@ export const AdminPage: React.FC = () => {
   // Auth gate (real Supabase email/password when connected; explicit Preview Mode button when not yet configured)
   const [signedIn, setSignedIn] = useState<boolean>(!isSupabaseLive ? false : false);
   const [authEmail, setAuthEmail] = useState('');
+  const isOwner = authEmail.trim().toLowerCase() === OWNER_EMAIL.toLowerCase();
   const [authPass, setAuthPass] = useState('');
   const [authMsg, setAuthMsg] = useState('');
 
@@ -500,7 +502,7 @@ export const AdminPage: React.FC = () => {
     const sub = printQuote.lines.reduce((s, l) => s + l.qty * l.unit_price, 0);
     const total = Math.max(0, sub - printQuote.discount);
     return (
-      <main className="min-h-screen bg-navy-900 pt-24 pb-20 px-4">
+      <main className="min-h-screen bg-navy-900 pt-8 pb-16 px-4">
         <div className="max-w-3xl mx-auto space-y-4">
           <div className="no-print flex items-center justify-between gap-3">
             <button
@@ -637,13 +639,13 @@ export const AdminPage: React.FC = () => {
         </div>
 
         {/* Navigation Tabs */}
-        <div className="flex flex-wrap gap-2">
-          {TABS.map(({ key, label, icon: Icon }) => (
+        <div className="flex flex-nowrap overflow-x-auto sm:flex-wrap gap-2 pb-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {TABS.filter((t) => (t.key === 'team' ? isOwner : true)).map(({ key, label, icon: Icon }) => (
             <button
               key={key}
               type="button"
               onClick={() => setTab(key)}
-              className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-medium transition-all ${
+              className={`shrink-0 whitespace-nowrap inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-medium transition-all ${
                 tab === key
                   ? 'bg-gold-400 text-navy-950 font-semibold shadow-gold'
                   : 'bg-navy-900 border border-white/10 text-ivory/80 hover:border-gold-400/40'
@@ -1036,7 +1038,7 @@ export const AdminPage: React.FC = () => {
                     title_en: '',
                     title_si: '',
                     category: 'wedding',
-                    image_url: '/portfolio/s1.jpg',
+                    image_url: '/portfolio/s1.webp',
                     alt_text: '',
                     sort_order: studio.portfolio.length + 1,
                     published: true,
@@ -1507,7 +1509,7 @@ export const AdminPage: React.FC = () => {
         )}
 
         {/* TAB: TEAM ACCESS */}
-        {tab === 'team' && (
+        {tab === 'team' && isOwner && (
           <div className="space-y-4">
             <div className="flex justify-between items-center">
               <div>
@@ -1764,20 +1766,30 @@ export const AdminPage: React.FC = () => {
                 <option value="facebook">Facebook</option>
                 <option value="tiktok">TikTok</option>
                 <option value="instagram">Instagram</option>
+                <option value="drive">Google Drive (Auto-Embed)</option>
+                <option value="direct">Direct Video (.mp4 / .webm)</option>
               </select>
             </label>
             <Input
-              label="HTTPS URL"
+              label="Video Link (YouTube, TikTok, IG, FB, Google Drive, or .mp4)"
               value={editingVideo.url}
               onChange={(v) => {
-                const autoThumb = extractYouTubeThumbnail(v);
+                const detected = detectVideoPlatform(v);
+                const autoThumb = detected === 'youtube' ? extractYouTubeThumbnail(v) : null;
                 setEditingVideo({
                   ...editingVideo,
                   url: v,
+                  platform: v.trim() ? detected : editingVideo.platform,
                   thumbnail_url: autoThumb && !editingVideo.thumbnail_url ? autoThumb : editingVideo.thumbnail_url,
                 });
               }}
             />
+            {editingVideo.url.trim() && (
+              <p className="text-[11px] text-emerald-300">
+                ✓ Auto-detected platform: <strong className="uppercase">{editingVideo.platform}</strong>
+                {editingVideo.platform === 'drive' ? ' (Google Drive link will auto-embed inside the website player!)' : ''}
+              </p>
+            )}
             <div className="space-y-2 p-3 rounded-xl bg-navy-950/60 border border-gold-400/25">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-gold-300 font-medium">Thumbnail Image</span>
@@ -2056,7 +2068,7 @@ export const AdminPage: React.FC = () => {
         </Modal>
       )}
 
-      {editingTeam && (
+      {editingTeam && isOwner && (
         <Modal title="Staff Access" onClose={() => setEditingTeam(null)}>
           <div className="space-y-3 text-xs">
             <Input label="Display Name" value={editingTeam.display_name} onChange={(v) => setEditingTeam({ ...editingTeam, display_name: v })} />
