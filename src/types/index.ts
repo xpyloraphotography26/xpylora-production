@@ -35,7 +35,7 @@ export interface VideoItem {
   id: string;
   title: string;
   category: string;
-  platform: 'youtube' | 'facebook' | 'tiktok' | 'instagram';
+  platform: 'youtube' | 'facebook' | 'tiktok' | 'instagram' | 'drive' | 'direct';
   url: string;
   thumbnail_url: string;
   event_date?: string;

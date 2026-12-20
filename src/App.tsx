@@ -4,6 +4,7 @@ import { StudioProvider } from './lib/store';
 import { AnnouncementBar } from './components/AnnouncementBar';
 import { Header } from './components/Header';
 import { Footer } from './components/Footer';
+import { FloatingWhatsApp } from './components/FloatingWhatsApp';
 import { SeasonalEffects } from './components/SeasonalEffects';
 import { HomePage } from './pages/HomePage';
 import { AlbumsPage } from './pages/AlbumsPage';
@@ -15,6 +16,33 @@ const ScrollToTop: React.FC = () => {
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, [pathname]);
   return null;
+};
+
+const AppShell: React.FC = () => {
+  const { pathname } = useLocation();
+  const isAdminRoute = pathname.startsWith('/xpy-studio-portal');
+
+  return (
+    <>
+      <ScrollToTop />
+      {!isAdminRoute && <SeasonalEffects />}
+      <div className="min-h-screen flex flex-col bg-navy-900 text-ivory">
+        {!isAdminRoute && <AnnouncementBar />}
+        {!isAdminRoute && <Header />}
+        <div className="flex-1">
+          <Routes>
+            <Route path="/" element={<HomePage />} />
+            <Route path="/albums" element={<AlbumsPage />} />
+            {/* Separate unlisted URL for Admin Studio */}
+            <Route path="/xpy-studio-portal" element={<AdminPage />} />
+            <Route path="*" element={<HomePage />} />
+          </Routes>
+        </div>
+        {!isAdminRoute && <Footer />}
+        {!isAdminRoute && <FloatingWhatsApp />}
+      </div>
+    </>
+  );
 };
 
 export function App() {
@@ -43,22 +71,7 @@ export function App() {
   return (
     <StudioProvider>
       <BrowserRouter>
-        <ScrollToTop />
-        <SeasonalEffects />
-        <div className="min-h-screen flex flex-col bg-navy-900 text-ivory">
-          <AnnouncementBar />
-          <Header />
-          <div className="flex-1">
-            <Routes>
-              <Route path="/" element={<HomePage />} />
-              <Route path="/albums" element={<AlbumsPage />} />
-              {/* Separate unlisted URL for Admin Studio */}
-              <Route path="/xpy-studio-portal" element={<AdminPage />} />
-              <Route path="*" element={<HomePage />} />
-            </Routes>
-          </div>
-          <Footer />
-        </div>
+        <AppShell />
       </BrowserRouter>
     </StudioProvider>
   );
