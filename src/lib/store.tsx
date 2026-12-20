@@ -177,7 +177,7 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       return true;
     }).map((p: PortfolioItem) => ({
       ...p,
-      image_url: p.image_url.startsWith('/portfolio/') ? p.image_url.replace(/\.jpe?g$/i, '.webp') : p.image_url,
+      image_url: p.image_url?.startsWith('/portfolio/') ? p.image_url.replace(/\.jpe?g$/i, '.webp') : p.image_url,
     }));
   });
   const [videos, setVideos] = useState<VideoItem[]>(saved?.videos ?? INITIAL_VIDEOS);
@@ -186,7 +186,7 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     const raw: CrewMember[] = saved?.crew ?? INITIAL_CREW;
     return raw.map((c: CrewMember) => ({
       ...c,
-      photo_url: c.photo_url.startsWith('/crew/') ? c.photo_url.replace(/\.jpe?g$/i, '.webp') : c.photo_url,
+      photo_url: c.photo_url?.startsWith('/crew/') ? c.photo_url.replace(/\.jpe?g$/i, '.webp') : c.photo_url,
     }));
   });
   const [reviews, setReviews] = useState<ReviewItem[]>(saved?.reviews ?? INITIAL_REVIEWS);
