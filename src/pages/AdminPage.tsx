@@ -653,16 +653,45 @@ export const AdminPage: React.FC = () => {
             <p className="text-[11px] uppercase tracking-[0.24em] text-gold-400">XPYLORA Studio</p>
             <h1 className="font-serif text-3xl text-ivory">Admin Management Panel</h1>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
             <span
+              title={studio.syncError || (studio.lastSyncedAt ? `Last synced: ${new Date(studio.lastSyncedAt).toLocaleTimeString()}` : '')}
               className={`px-3 py-1 rounded-full text-xs font-medium ${
-                isSupabaseLive
+                studio.syncStatus === 'live'
                   ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-400/30'
+                  : studio.syncStatus === 'syncing'
+                  ? 'bg-sky-500/15 text-sky-300 border border-sky-400/30'
+                  : studio.syncStatus === 'error'
+                  ? 'bg-rose-500/15 text-rose-300 border border-rose-400/30'
                   : 'bg-amber-500/15 text-amber-300 border border-amber-400/30'
               }`}
             >
-              {isSupabaseLive ? 'Supabase Connected' : 'Local Preview Mode'}
+              {studio.syncStatus === 'live'
+                ? 'Live Sync Active'
+                : studio.syncStatus === 'syncing'
+                ? 'Syncing...'
+                : studio.syncStatus === 'error'
+                ? 'Sync Error'
+                : isSupabaseLive
+                ? 'Supabase Connected'
+                : 'Local Preview Mode'}
             </span>
+            {isSupabaseLive && (
+              <button
+                type="button"
+                onClick={async () => {
+                  const ok = await studio.pushAllToCloud();
+                  if (ok) {
+                    window.alert('Synced! All local data is now pushed live to Supabase.');
+                  } else {
+                    window.alert('Could not push to cloud. Please check Supabase login & 003_live_sync.sql.');
+                  }
+                }}
+                className="px-3 py-1 rounded-full border border-gold-400/40 bg-gold-400/10 text-gold-300 text-xs font-medium hover:bg-gold-400/20"
+              >
+                Push Local → Cloud
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setSignedIn(false)}
