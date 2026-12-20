@@ -123,8 +123,10 @@ export const SeasonalEffects: React.FC = () => {
     };
     window.addEventListener('resize', handleResize);
 
-    const count =
+    const isMobile = width < 640;
+    const baseCount =
       theme === 'vesak' ? 14 : theme === 'snow' ? 42 : theme === 'fireflies' ? 24 : 26;
+    const count = isMobile ? Math.max(8, Math.round(baseCount * 0.35)) : baseCount;
 
     const particles: Particle[] = Array.from({ length: count }).map(() => {
       const goesUp = theme === 'vesak' || theme === 'perahera' || theme === 'diya';
@@ -141,7 +143,7 @@ export const SeasonalEffects: React.FC = () => {
             : theme === 'leaves' || theme === 'avurudu' || theme === 'blossom'
             ? 3.5 + Math.random() * 4
             : 1.8 + Math.random() * 2.5,
-        alpha: 0.25 + Math.random() * 0.5,
+        alpha: isMobile ? 0.14 + Math.random() * 0.22 : 0.25 + Math.random() * 0.5,
         phase: Math.random() * Math.PI * 2,
         rotation: Math.random() * Math.PI * 2,
         rotSpeed: (Math.random() - 0.5) * 0.025,

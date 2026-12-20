@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { ChevronLeft, ChevronRight, Volume2, VolumeX, Play, ExternalLink, Film } from 'lucide-react';
 import { VideoItem } from '../types';
-import { isSafeHttpsUrl } from '../lib/utils';
+import { isSafeHttpsUrl, toGoogleDrivePreviewUrl } from '../lib/utils';
 
 interface ReelsCarouselProps {
   videos: VideoItem[];
@@ -10,6 +10,7 @@ interface ReelsCarouselProps {
 export const ReelsCarousel: React.FC<ReelsCarouselProps> = ({ videos }) => {
   const [activeIdx, setActiveIdx] = useState(0);
   const [muted, setMuted] = useState(true);
+  const [playingId, setPlayingId] = useState<string | null>(null);
   const [speed, setSpeed] = useState<1 | 1.5 | 2>(1);
 
   if (videos.length === 0) return null;
@@ -93,21 +94,57 @@ export const ReelsCarousel: React.FC<ReelsCarouselProps> = ({ videos }) => {
                 </div>
               )}
 
+              {/* Inline Player for Google Drive / Direct Video */}
+              {isCenter && playingId === vid.id && vid.platform === 'drive' && toGoogleDrivePreviewUrl(vid.url) && (
+                <iframe
+                  src={toGoogleDrivePreviewUrl(vid.url) || ''}
+                  className="absolute inset-0 w-full h-full z-30 bg-navy-950"
+                  allow="autoplay; fullscreen"
+                  allowFullScreen
+                  title={vid.title}
+                />
+              )}
+              {isCenter && playingId === vid.id && vid.platform === 'direct' && isSafeHttpsUrl(vid.url) && (
+                <video
+                  src={vid.url}
+                  controls
+                  autoPlay
+                  muted={muted}
+                  playsInline
+                  className="absolute inset-0 w-full h-full z-30 bg-black object-cover"
+                />
+              )}
+
               {/* Center Play Button */}
-              {isSafeHttpsUrl(vid.url) && (
-                <a
-                  href={vid.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={`absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-20 rounded-full flex items-center justify-center transition-transform ${
-                    isCenter
-                      ? 'w-14 h-14 bg-ivory text-navy-950 shadow-xl hover:scale-110'
-                      : 'w-11 h-11 bg-navy-950/70 border border-white/30 text-ivory'
-                  }`}
-                  aria-label={`Watch ${vid.title}`}
-                >
-                  <Play className="w-5 h-5 fill-current ml-0.5" />
-                </a>
+              {isSafeHttpsUrl(vid.url) && !(isCenter && playingId === vid.id) && (
+                vid.platform === 'drive' || vid.platform === 'direct' ? (
+                  <button
+                    type="button"
+                    onClick={() => setPlayingId(vid.id)}
+                    className={`absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-20 rounded-full flex items-center justify-center transition-transform ${
+                      isCenter
+                        ? 'w-14 h-14 bg-ivory text-navy-950 shadow-xl hover:scale-110'
+                        : 'w-11 h-11 bg-navy-950/70 border border-white/30 text-ivory'
+                    }`}
+                    aria-label={`Play ${vid.title}`}
+                  >
+                    <Play className="w-5 h-5 fill-current ml-0.5" />
+                  </button>
+                ) : (
+                  <a
+                    href={vid.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={`absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-20 rounded-full flex items-center justify-center transition-transform ${
+                      isCenter
+                        ? 'w-14 h-14 bg-ivory text-navy-950 shadow-xl hover:scale-110'
+                        : 'w-11 h-11 bg-navy-950/70 border border-white/30 text-ivory'
+                    }`}
+                    aria-label={`Watch ${vid.title}`}
+                  >
+                    <Play className="w-5 h-5 fill-current ml-0.5" />
+                  </a>
+                )
               )}
 
               {/* Bottom Caption */}
