@@ -167,15 +167,15 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     saved?.equipment ?? DEFAULT_EQUIPMENT
   );
   const [portfolio, setPortfolio] = useState<PortfolioItem[]>(() => {
-    const raw = saved?.portfolio ?? INITIAL_PORTFOLIO;
-    return raw.filter((p) => {
+    const raw: PortfolioItem[] = saved?.portfolio ?? INITIAL_PORTFOLIO;
+    return raw.filter((p: PortfolioItem) => {
       const id = String(p.id || '').toLowerCase();
       const url = String(p.image_url || '').toLowerCase();
       if (p.category === 'bts' || p.category === 'drone') return false;
       if (id === 'pf_bts_photo' || id === 'pf_bts_video' || id === 'pf_drone') return false;
       if (url.includes('/portfolio/bts-') || url.includes('/portfolio/drone-aerial')) return false;
       return true;
-    }).map((p) => ({
+    }).map((p: PortfolioItem) => ({
       ...p,
       image_url: p.image_url.startsWith('/portfolio/') ? p.image_url.replace(/\.jpe?g$/i, '.webp') : p.image_url,
     }));
@@ -183,8 +183,8 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [videos, setVideos] = useState<VideoItem[]>(saved?.videos ?? INITIAL_VIDEOS);
   const [offers, setOffers] = useState<OfferItem[]>(saved?.offers ?? INITIAL_OFFERS);
   const [crew, setCrew] = useState<CrewMember[]>(() => {
-    const raw = saved?.crew ?? INITIAL_CREW;
-    return raw.map((c) => ({
+    const raw: CrewMember[] = saved?.crew ?? INITIAL_CREW;
+    return raw.map((c: CrewMember) => ({
       ...c,
       photo_url: c.photo_url.startsWith('/crew/') ? c.photo_url.replace(/\.jpe?g$/i, '.webp') : c.photo_url,
     }));
@@ -218,7 +218,6 @@ export const StudioProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           quotes,
           albums,
           teamAccess,
-        activityLog,
           activityLog,
         })
       );
