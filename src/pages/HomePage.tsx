@@ -766,7 +766,7 @@ ${esc(snapshot.notes)}</div>` : ''}
                 className="editorial-card rounded-2xl overflow-hidden grid sm:grid-cols-5"
               >
                 <div
-                  className="relative sm:col-span-2 bg-navy-800 aspect-square max-h-[360px] sm:max-h-none sm:aspect-auto img-shield"
+                  className="relative w-full h-[360px] sm:h-auto sm:col-span-2 bg-navy-800 overflow-hidden img-shield"
                   onContextMenu={(e) => e.preventDefault()}
                 >
                   {member.photo_url ? (
